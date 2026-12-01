@@ -6,6 +6,14 @@ KADEME, Üretim Planlaması dersi için geliştirilmiş Türkçe bir web uygulam
 
 Uygulama React, TypeScript ve Vite ile yazılmıştır. Grafikler Recharts ile çizilir. Bütün hesaplar tarayıcıda yapılır, senaryolar `localStorage`'da saklanır. Yazı tipi (IBM Plex Sans) pakete gömülüdür. Bu nedenle `npm install` tamamlandıktan sonra uygulama internet bağlantısı olmadan çalışır.
 
+## İndir (Windows programı)
+
+**[KADEME 1.0.0 sürümünü indirin](https://github.com/ersan-bit/kademe/releases/tag/v1.0.0)**
+
+1. Sayfanın altındaki **Assets** bölümünde `KADEME-1.0.0-tasinabilir.exe` dosyasına tıklayıp indirin.
+2. İnen dosyaya çift tıklayın.
+3. Mavi "Windows bilgisayarınızı korudu" uyarısı çıkarsa **Ek bilgi**, ardından **Yine de çalıştır** seçeneğine tıklayın.
+
 ## Çalıştırma
 
 ```bash
