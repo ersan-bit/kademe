@@ -1,0 +1,65 @@
+{
+  "name": "kademe",
+  "private": true,
+  "version": "1.0.0",
+  "description": "KADEME | Kademeli İndirim Analizi — Üretim Planlaması dersi için kademeli (artımlı) fiyat indirimi altında ekonomik sipariş miktarı analizi",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "icon": "node scripts/make-icon.mjs",
+    "app": "vite build && electron .",
+    "dist:win": "vite build && electron-builder --win portable nsis"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "main": "electron/main.cjs",
+  "author": "KADEME",
+  "build": {
+    "appId": "tr.edu.uretimplanlamasi.kademe",
+    "productName": "KADEME",
+    "copyright": "KADEME — Üretim Planlaması",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true
+    },
+    "portable": {
+      "artifactName": "KADEME-${version}-tasinabilir.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "KADEME",
+      "artifactName": "KADEME-${version}-kurulum.exe",
+      "language": "1055"
+    }
+  }
+}
