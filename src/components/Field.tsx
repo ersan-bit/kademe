@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { parseTrNumber, toInputString } from '../engine/format';
+import { Tex } from './Tex';
 
 interface Props {
   id: string;
-  symbol?: ReactNode;
+  /** LaTeX sembolü, ör. "A_1" */
+  symbol?: string;
   label: string;
   unit?: ReactNode;
   hint?: ReactNode;
@@ -22,8 +24,8 @@ export function Field({ id, symbol, label, unit, hint, value, onChange, error, n
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
       <label htmlFor={id} className="field-label">
-        {symbol && <span className="sym">{symbol}</span>}
         <span>{label}</span>
+        {symbol && <Tex math={symbol} className="field-sym" />}
       </label>
       <div className="input-row">
         <div className="input-wrap">
@@ -37,7 +39,7 @@ export function Field({ id, symbol, label, unit, hint, value, onChange, error, n
             value={value}
             placeholder={placeholder}
             aria-invalid={!!error}
-            aria-describedby={`${hintId}${error ? ' ' + errId : ''}`}
+            aria-describedby={error ? errId : hint ? hintId : undefined}
             onChange={(e) => onChange(e.target.value)}
             onBlur={() => {
               if (!numeric) return;
@@ -52,16 +54,17 @@ export function Field({ id, symbol, label, unit, hint, value, onChange, error, n
         </div>
         {addon}
       </div>
-      {hint && (
-        <p id={hintId} className="field-hint">
-          {hint}
+      {/* İpucu ve hata aynı yeri paylaşır; mesaj değişince alan büyüyüp küçülmez. */}
+      <div className="field-msg">
+        <p id={hintId} className="field-hint" aria-hidden={!!error} style={error ? { visibility: 'hidden' } : undefined}>
+          {hint ?? ' '}
         </p>
-      )}
-      {error && (
-        <p id={errId} className="field-error" role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p id={errId} className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -70,14 +73,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   return (
     <div className="segmented" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button
-          type="button"
-          key={o.value}
-          role="radio"
-          aria-checked={value === o.value}
-          className={value === o.value ? 'on' : ''}
-          onClick={() => onChange(o.value)}
-        >
+        <button type="button" key={o.value} role="radio" aria-checked={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}

@@ -1,13 +1,16 @@
+import type { ReactElement } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { chartData } from '../engine/engine';
 import { fmt, sub } from '../engine/format';
 import type { OptimizationResult } from '../engine/types';
 import { CURRENCY_LABEL, UNIT_LABEL } from '../engine/types';
+import { Tex } from './Tex';
+import { useTheme } from '../state/theme';
 
-const INK = '#12264a';
-const ACCENT = '#0e7c74';
-const GRID = '#e3e8ef';
-const MUTED = '#6b7688';
+const PALETTE = {
+  light: { INK: '#1D2430', ACCENT: '#A87807', GRID: '#E6E9EE', MUTED: '#6B7482', BG: '#FFFFFF' },
+  dark: { INK: '#E7EAEE', ACCENT: '#D9A21B', GRID: '#262D37', MUTED: '#8B94A2', BG: '#14181F' },
+};
 
 /** Okunaklı eksen adımı: 1, 2, 2,5 veya 5 × 10ⁿ */
 function niceStep(span: number, count: number): number {
@@ -65,7 +68,19 @@ function ChartTip({ active, payload, kind, unit, cur, dec }: TipProps) {
   );
 }
 
-export function CostCharts({ result, height = 300 }: { result: OptimizationResult; height?: number }) {
+export function CostCharts({ result, height = 300, printWidth }: { result: OptimizationResult; height?: number; printWidth?: number }) {
+  const theme = useTheme();
+  const { INK, ACCENT, GRID, MUTED, BG } = PALETTE[printWidth ? 'light' : theme];
+  // Raporda grafik sabit genişlikte çizilir; yazdırma anında boyut ölçümü beklenmez.
+  const frame = (chart: ReactElement) =>
+    printWidth ? (
+      chart
+    ) : (
+      <div style={{ width: '100%', height }}>
+        <ResponsiveContainer initialDimension={{ width: 560, height }}>{chart}</ResponsiveContainer>
+      </div>
+    );
+  const size = printWidth ? { width: printWidth, height } : {};
   const data = chartData(result);
   const { params } = result;
   const unit = UNIT_LABEL[params.unit];
@@ -93,21 +108,20 @@ export function CostCharts({ result, height = 300 }: { result: OptimizationResul
     ));
   const breakDots = (kind: 'K' | 'V') =>
     data.breakpoints.map((b) => (
-      <ReferenceDot key={`${kind}-d${b.j}`} x={b.Q} y={kind === 'K' ? b.K : b.V} r={4} fill="#fff" stroke={INK} strokeWidth={2} />
+      <ReferenceDot key={`${kind}-d${b.j}`} x={b.Q} y={kind === 'K' ? b.K : b.V} r={4} fill={BG} stroke={INK} strokeWidth={2} />
     ));
 
   return (
-    <div className="charts">
+    <div className={printWidth ? 'charts print-charts' : 'charts'}>
       <figure className="chart-card">
         <figcaption>
-          <strong>K(Q) — Ortalama yıllık toplam maliyet</strong>
-          <span className="muted">
-            {cur}/yıl · Q &gt; 0 · kesikli çizgiler fiyat kırılma noktaları, yeşil işaret Q*
-          </span>
+          <strong>
+            Yıllık toplam maliyet <Tex math="K(Q)" />
+          </strong>
+          <span className="muted">Pozitif sipariş miktarları için, {cur}/yıl</span>
         </figcaption>
-        <div style={{ width: '100%', height }}>
-          <ResponsiveContainer initialDimension={{ width: 560, height }}>
-            <LineChart data={kPoints} margin={{ top: 22, right: 18, bottom: 26, left: 18 }}>
+        {frame(
+            <LineChart {...size} data={kPoints} margin={{ top: 22, right: 18, bottom: 26, left: 18 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis
                 dataKey="Q"
@@ -117,7 +131,7 @@ export function CostCharts({ result, height = 300 }: { result: OptimizationResul
                 tickFormatter={xTicksFmt}
                 tick={{ fill: MUTED, fontSize: 11 }}
                 stroke={GRID}
-                label={{ value: `Q (${unit}/parti)`, position: 'insideBottom', offset: -14, fill: MUTED, fontSize: 12 }}
+                label={{ value: `Q, ${unit}`, position: 'insideBottom', offset: -14, fill: MUTED, fontSize: 12 }}
               />
               <YAxis
                 type="number"
@@ -127,27 +141,27 @@ export function CostCharts({ result, height = 300 }: { result: OptimizationResul
                 tick={{ fill: MUTED, fontSize: 11 }}
                 stroke={GRID}
                 width={78}
-                label={{ value: `K(Q) (${cur}/yıl)`, angle: -90, position: 'insideLeft', offset: -6, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
+                label={{ value: `K(Q), ${cur}/yıl`, angle: -90, position: 'insideLeft', offset: -6, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
               />
               <Tooltip content={<ChartTip kind="K" unit={unit} cur={cur} dec={dec} />} cursor={{ stroke: MUTED, strokeWidth: 1 }} />
               {breakLines('K')}
               <ReferenceLine x={data.best.Q} stroke={ACCENT} strokeWidth={1.5} label={{ value: `Q* = ${fmt(data.best.Q, 0, dec)}`, position: 'top', fill: ACCENT, fontSize: 12, fontWeight: 600 }} />
-              <Line type="linear" dataKey="K" stroke={INK} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2, fill: INK }} isAnimationActive={false} />
+              <Line type="linear" dataKey="K" stroke={INK} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: BG, strokeWidth: 2, fill: INK }} isAnimationActive={false} />
               {breakDots('K')}
-              <ReferenceDot x={data.best.Q} y={data.best.K} r={6} fill={ACCENT} stroke="#fff" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+              <ReferenceDot x={data.best.Q} y={data.best.K} r={6} fill={ACCENT} stroke={BG} strokeWidth={2} />
+            </LineChart>,
+        )}
       </figure>
 
       <figure className="chart-card">
         <figcaption>
-          <strong>V(Q) — Partinin toplam değişken maliyeti</strong>
-          <span className="muted">{cur}/parti · her kırılma noktasında eğim cⱼ’ye düşer</span>
+          <strong>
+            Siparişin toplam tutarı <Tex math="V(Q)" />
+          </strong>
+          <span className="muted">{cur}/sipariş; her kırılma noktasında eğim bir sonraki kademenin fiyatına iner</span>
         </figcaption>
-        <div style={{ width: '100%', height }}>
-          <ResponsiveContainer initialDimension={{ width: 560, height }}>
-            <LineChart data={data.points} margin={{ top: 22, right: 18, bottom: 26, left: 18 }}>
+        {frame(
+            <LineChart {...size} data={data.points} margin={{ top: 22, right: 18, bottom: 26, left: 18 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis
                 dataKey="Q"
@@ -157,7 +171,7 @@ export function CostCharts({ result, height = 300 }: { result: OptimizationResul
                 tickFormatter={xTicksFmt}
                 tick={{ fill: MUTED, fontSize: 11 }}
                 stroke={GRID}
-                label={{ value: `Q (${unit}/parti)`, position: 'insideBottom', offset: -14, fill: MUTED, fontSize: 12 }}
+                label={{ value: `Q, ${unit}`, position: 'insideBottom', offset: -14, fill: MUTED, fontSize: 12 }}
               />
               <YAxis
                 type="number"
@@ -167,17 +181,16 @@ export function CostCharts({ result, height = 300 }: { result: OptimizationResul
                 tick={{ fill: MUTED, fontSize: 11 }}
                 stroke={GRID}
                 width={78}
-                label={{ value: `V(Q) (${cur}/parti)`, angle: -90, position: 'insideLeft', offset: -6, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
+                label={{ value: `V(Q), ${cur}`, angle: -90, position: 'insideLeft', offset: -6, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
               />
               <Tooltip content={<ChartTip kind="V" unit={unit} cur={cur} dec={dec} />} cursor={{ stroke: MUTED, strokeWidth: 1 }} />
               {breakLines('V')}
               <ReferenceLine x={data.best.Q} stroke={ACCENT} strokeWidth={1.5} label={{ value: `Q* = ${fmt(data.best.Q, 0, dec)}`, position: 'top', fill: ACCENT, fontSize: 12, fontWeight: 600 }} />
-              <Line type="linear" dataKey="V" stroke={INK} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2, fill: INK }} isAnimationActive={false} />
+              <Line type="linear" dataKey="V" stroke={INK} strokeWidth={2} dot={false} activeDot={{ r: 5, stroke: BG, strokeWidth: 2, fill: INK }} isAnimationActive={false} />
               {breakDots('V')}
-              <ReferenceDot x={data.best.Q} y={data.best.V} r={6} fill={ACCENT} stroke="#fff" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+              <ReferenceDot x={data.best.Q} y={data.best.V} r={6} fill={ACCENT} stroke={BG} strokeWidth={2} />
+            </LineChart>,
+        )}
       </figure>
     </div>
   );

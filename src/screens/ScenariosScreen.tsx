@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Card, draftTitle } from '../components/common';
+import { Section, draftTitle } from '../components/common';
+import { Tex } from '../components/Tex';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
 import { CURRENCY_LABEL, UNIT_LABEL } from '../engine/types';
 import { analysisOf, type Analysis, type Scenario, useStore } from '../state/store';
@@ -20,44 +21,44 @@ export function ScenariosScreen() {
 
   return (
     <div className="stack">
-      <Card title="Bu analizi senaryo olarak kaydet" subtitle="Senaryolar bu bilgisayarda (yerel depoda) saklanır.">
+      <Section title="Bu analizi senaryo olarak kaydet" description="Senaryolar bu bilgisayarda (yerel depoda) saklanır.">
         <div className="save-row">
           <div className="field grow">
             <label htmlFor="scnName" className="field-label">
               Senaryo adı
             </label>
             <div className="input-wrap">
-              <input id="scnName" value={s.scenarioName} placeholder={`ör. ${draftTitle(s.draft)} — 2026 teklifi`} onChange={(e) => s.setScenarioName(e.target.value)} />
+              <input id="scnName" value={s.scenarioName} placeholder={`Örneğin ${draftTitle(s.draft)}, yeni teklif`} onChange={(e) => s.setScenarioName(e.target.value)} />
             </div>
             <p className="field-hint">
-              Çalışılan analiz: <strong>{draftTitle(s.draft)}</strong>
               {current ? (
                 <>
-                  {' '}
-                  · açık senaryo: <strong>{current.name}</strong> {dirty ? '(kaydedilmemiş değişiklik var)' : '(kayıtlı)'}
+                  Açık senaryo: <strong>{current.name}</strong>. {dirty ? 'Kaydedilmemiş değişiklikler var.' : 'Bütün değişiklikler kayıtlı.'}
                 </>
               ) : (
-                ' · henüz kaydedilmedi'
+                <>
+                  Çalışılan analiz (<strong>{draftTitle(s.draft)}</strong>) henüz senaryo olarak kaydedilmedi.
+                </>
               )}
-              {!s.validation.ok && <span className="warn-text"> · Girdilerde hata var; senaryo kaydedilir ama hesaplanamaz.</span>}
+              {!s.validation.ok && <span className="warn-text"> Girdilerde hata var; senaryo kaydedilir ama hesaplanamaz.</span>}
             </p>
           </div>
           <div className="btn-row">
             {current && (
-              <button className="btn btn-outline" onClick={() => doSave(true)}>
-                Yeni Senaryo Olarak Kaydet
+              <button className="btn btn-secondary" onClick={() => doSave(true)}>
+                Yeni senaryo olarak kaydet
               </button>
             )}
             <button className="btn btn-primary" onClick={() => doSave(false)}>
-              {current ? 'Değişiklikleri Kaydet' : 'Senaryoyu Kaydet'}
+              {current ? 'Değişiklikleri kaydet' : 'Senaryoyu kaydet'}
             </button>
           </div>
         </div>
-      </Card>
+      </Section>
 
-      <Card title={`Kayıtlı senaryolar (${s.scenarios.length})`} subtitle="Aç: senaryoyu yükler ve hesaplar. Kopyasını düzenle: aynı girdilerle yeni, kaydedilmemiş bir analiz başlatır.">
+      <Section title={`Kayıtlı senaryolar (${s.scenarios.length})`} description="Aç: senaryoyu yükler ve hesaplar. Kopyasını düzenle: aynı girdilerle yeni, kaydedilmemiş bir analiz başlatır.">
         {s.scenarios.length === 0 ? (
-          <p className="muted">Henüz kayıtlı senaryo yok. Bir örnek yükleyip yukarıdan kaydedebilirsiniz.</p>
+          <p className="muted">Henüz kayıtlı senaryo yok. Bir analiz girip yukarıdan kaydedebilirsiniz.</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -66,9 +67,9 @@ export function ScenariosScreen() {
                   <th>Senaryo</th>
                   <th>Ürün</th>
                   <th className="c">Birim / Para</th>
-                  <th className="r">D</th>
-                  <th className="r">Q*</th>
-                  <th className="r">K(Q*)</th>
+                  <th className="r"><Tex math="D" /></th>
+                  <th className="r"><Tex math="Q^*" /></th>
+                  <th className="r"><Tex math="K(Q^*)" /></th>
                   <th>Kayıt</th>
                   <th className="r">İşlemler</th>
                 </tr>
@@ -94,11 +95,11 @@ export function ScenariosScreen() {
                       <td className="muted nowrap">{dateFmt.format(new Date(sc.savedAt))}</td>
                       <td className="r">
                         <div className="btn-row end nowrap">
-                          <button className="btn btn-sm btn-outline" onClick={() => s.openScenario(sc.id)}>
+                          <button className="btn btn-sm btn-secondary" onClick={() => s.openScenario(sc.id)}>
                             Aç
                           </button>
-                          <button className="btn btn-sm btn-outline" onClick={() => s.copyScenario(sc.id)}>
-                            Kopyasını Düzenle
+                          <button className="btn btn-sm btn-secondary" onClick={() => s.copyScenario(sc.id)}>
+                            Kopyasını düzenle
                           </button>
                           {confirmDel === sc.id ? (
                             <>
@@ -129,7 +130,7 @@ export function ScenariosScreen() {
             </table>
           </div>
         )}
-      </Card>
+      </Section>
 
       <Compare scenarios={s.scenarios} analyses={analyses} />
     </div>
@@ -149,12 +150,11 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
 
   if (valid.length < 2) {
     return (
-      <Card title="Senaryo karşılaştırma">
+      <Section title="Senaryo karşılaştırma">
         <p className="muted">
-          Karşılaştırma için aynı birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Örneğin Ders Örneği 7’yi kaydedin, “Kopyasını Düzenle” ile talebi veya i oranını
-          değiştirip ikinci senaryo olarak kaydedin.
+          Karşılaştırma için aynı birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Bir analizi kaydedin, “Kopyasını düzenle” ile talebi, fiyatları veya stokta bulundurma oranını değiştirip ikinci senaryo olarak kaydedin.
         </p>
-      </Card>
+      </Section>
     );
   }
 
@@ -162,7 +162,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
   const b = B ? analyses.get(B.id) : null;
 
   return (
-    <Card title="Senaryo karşılaştırma" subtitle="Talep, fiyat teklifi veya stokta bulundurma oranı değişikliğinin Q*, K(Q*) ve ortalama stoka etkisi. Yalnız aynı birim ve para birimindeki senaryolar karşılaştırılır.">
+    <Section title="Senaryo karşılaştırma" description="Talepteki, fiyat teklifindeki veya stokta bulundurma oranındaki bir değişikliğin önerilen miktara, yıllık maliyete ve ortalama stoka etkisini görün. Yalnız aynı birim ve para birimindeki senaryolar karşılaştırılır.">
       <div className="grid-2 compare-pick">
         <div className="field">
           <label className="field-label" htmlFor="cmpA">
@@ -171,7 +171,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
           <select id="cmpA" value={A?.id ?? ''} onChange={(e) => setAId(e.target.value)}>
             {valid.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.name} — {UNIT_LABEL[x.draft.unit]}, {x.draft.currency}
+                {x.name} ({UNIT_LABEL[x.draft.unit]}, {x.draft.currency})
               </option>
             ))}
           </select>
@@ -181,12 +181,12 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
             Senaryo B (karşılaştırılan)
           </label>
           <select id="cmpB" value={B?.id ?? ''} onChange={(e) => setBId(e.target.value)}>
-            {!B && <option value="">— uygun senaryo yok —</option>}
+            {!B && <option value="">Uygun senaryo yok</option>}
             {valid
               .filter((x) => x.id !== A?.id)
               .map((x) => (
                 <option key={x.id} value={x.id} disabled={!compatible(x)}>
-                  {x.name} — {UNIT_LABEL[x.draft.unit]}, {x.draft.currency}
+                  {x.name} ({UNIT_LABEL[x.draft.unit]}, {x.draft.currency})
                   {!compatible(x) ? ' (birim/para birimi farklı)' : ''}
                 </option>
               ))}
@@ -203,7 +203,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
       ) : (
         <p className="muted">Seçilen temel senaryo ile aynı birim ve para biriminde başka senaryo yok.</p>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -213,26 +213,26 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
   const dec = a.params.decimals;
   const q = (n: number) => fmt(n, dec, dec);
   const offer = (x: Analysis) =>
-    x.params.tiers.map((t) => `${t.upper === null ? '∞' : fmt(t.upper, 0, dec)}: ${fmtPrice(t.price)}`).join(' · ');
+    x.params.tiers.map((t) => `${t.upper === null ? '∞' : fmt(t.upper, 0, dec)}: ${fmtPrice(t.price)}`).join(', ');
 
-  type Row = { label: string; va: number | string; vb: number | string; f?: (n: number) => string; unit?: string; good?: 'low' | 'high'; section?: string };
+  type Row = { label: string; sym?: string; va: number | string; vb: number | string; f?: (n: number) => string; unit?: string; good?: 'low' | 'high'; section?: string };
   const rows: Row[] = [
-    { section: 'Girdiler', label: 'D — Yıllık gereksinim', va: a.params.D, vb: b.params.D, f: (n) => fmt(n, 0, 2), unit: `${unit}/yıl` },
-    { label: 'A₁ — Sipariş verme maliyeti', va: a.params.A1, vb: b.params.A1, f: fmtMoney, unit: `${cur}/parti` },
-    { label: 'A₂ — İlave parti maliyeti', va: a.params.A2, vb: b.params.A2, f: fmtMoney, unit: `${cur}/parti` },
-    { label: 'i — Stokta bulundurma oranı', va: a.params.i, vb: b.params.i, f: (n) => fmtPct(n, 2), unit: '/yıl' },
-    { label: 'h — Birim depolama maliyeti', va: a.params.h, vb: b.params.h, f: (n) => fmt(n, 2, 4), unit: `${cur}/${unit}/yıl` },
-    { label: 'Fiyat teklifi (Nⱼ: cⱼ)', va: offer(a), vb: offer(b) },
-    { section: 'Sonuç', label: 'Q* — Önerilen parti büyüklüğü', va: a.result.best.Q, vb: b.result.best.Q, f: q, unit },
-    { label: 'K(Q*) — Ortalama yıllık toplam maliyet', va: a.result.best.cost.total, vb: b.result.best.cost.total, f: fmtMoney, unit: `${cur}/yıl`, good: 'low' },
-    { label: 'Ortalama stok (Q*/2)', va: a.result.best.cost.avgStock, vb: b.result.best.cost.avgStock, f: q, unit },
-    { label: 'Yıllık sipariş sayısı (D/Q*)', va: a.result.best.cost.ordersPerYear, vb: b.result.best.cost.ordersPerYear, f: (n) => fmt(n, 2, 2), unit: 'parti/yıl' },
-    { label: 'c̄(Q*) — Ortalama birim maliyet', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
+    { section: 'Girdiler', label: 'Yıllık gereksinim', sym: 'D', va: a.params.D, vb: b.params.D, f: (n) => fmt(n, 0, 2), unit: `${unit}/yıl` },
+    { label: 'Sipariş verme maliyeti', sym: 'A_1', va: a.params.A1, vb: b.params.A1, f: fmtMoney, unit: `${cur}/sipariş` },
+    { label: 'İlave parti maliyeti', sym: 'A_2', va: a.params.A2, vb: b.params.A2, f: fmtMoney, unit: `${cur}/sipariş` },
+    { label: 'Stokta bulundurma oranı', sym: 'i', va: a.params.i, vb: b.params.i, f: (n) => fmtPct(n, 2), unit: '/yıl' },
+    { label: 'Birim depolama maliyeti', sym: 'h', va: a.params.h, vb: b.params.h, f: (n) => fmt(n, 2, 4), unit: `${cur}/${unit}/yıl` },
+    { label: 'Fiyat teklifi', sym: 'N_j : c_j', va: offer(a), vb: offer(b) },
+    { section: 'Sonuç', label: 'Önerilen sipariş miktarı', sym: 'Q^*', va: a.result.best.Q, vb: b.result.best.Q, f: q, unit },
+    { label: 'Yıllık toplam maliyet', sym: 'K(Q^*)', va: a.result.best.cost.total, vb: b.result.best.cost.total, f: fmtMoney, unit: `${cur}/yıl`, good: 'low' },
+    { label: 'Ortalama stok', sym: 'Q^*/2', va: a.result.best.cost.avgStock, vb: b.result.best.cost.avgStock, f: q, unit },
+    { label: 'Yıllık sipariş sayısı', sym: 'D/Q^*', va: a.result.best.cost.ordersPerYear, vb: b.result.best.cost.ordersPerYear, f: (n) => fmt(n, 2, 2), unit: 'sipariş/yıl' },
+    { label: 'Ortalama birim maliyet', sym: '\bar{c}(Q^*)', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
     { label: 'Seçilen kademe', va: `${a.result.bestTier.j}. kademe`, vb: `${b.result.bestTier.j}. kademe` },
-    { section: 'İndirimsiz referans (tüm miktarlara c₁, yeniden optimize)', label: 'Referans Q', va: a.comparison.reference.best.Q, vb: b.comparison.reference.best.Q, f: q, unit },
-    { label: 'Referans K', va: a.comparison.reference.best.cost.total, vb: b.comparison.reference.best.cost.total, f: fmtMoney, unit: `${cur}/yıl` },
-    { label: 'Yıllık tasarruf (K_ref − K(Q*))', va: a.comparison.savings, vb: b.comparison.savings, f: fmtMoney, unit: `${cur}/yıl`, good: 'high' },
-    { label: 'Tasarruf oranı (referansa göre)', va: a.comparison.savingsPct, vb: b.comparison.savingsPct, f: (n) => fmtPct(n, 2), good: 'high' },
+    { section: 'İndirimsiz alım (bütün miktarlara ilk kademe fiyatı)', label: 'En iyi sipariş miktarı', va: a.comparison.reference.best.Q, vb: b.comparison.reference.best.Q, f: q, unit },
+    { label: 'Yıllık toplam maliyet', sym: 'K_{\text{ref}}', va: a.comparison.reference.best.cost.total, vb: b.comparison.reference.best.cost.total, f: fmtMoney, unit: `${cur}/yıl` },
+    { label: 'Yıllık tasarruf', sym: 'K_{\text{ref}} - K(Q^*)', va: a.comparison.savings, vb: b.comparison.savings, f: fmtMoney, unit: `${cur}/yıl`, good: 'high' },
+    { label: 'Tasarruf oranı', va: a.comparison.savingsPct, vb: b.comparison.savingsPct, f: (n) => fmtPct(n, 2), good: 'high' },
   ];
 
   return (
@@ -247,7 +247,7 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {rows.map((r, ri) => {
             const numeric = typeof r.va === 'number' && typeof r.vb === 'number';
             const diff = numeric ? (r.vb as number) - (r.va as number) : 0;
             const pct = numeric && r.va !== 0 ? diff / Math.abs(r.va as number) : null;
@@ -256,14 +256,16 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
             if (numeric && !same && r.good) tone = (r.good === 'low' ? diff < 0 : diff > 0) ? 'ok-text' : 'warn-text';
             const show = (v: number | string) => (typeof v === 'number' && r.f ? r.f(v) : String(v));
             return (
-              <Fragment key={r.label}>
+              <Fragment key={ri}>
                 {r.section && (
                   <tr className="section-row">
                     <td colSpan={4}>{r.section}</td>
                   </tr>
                 )}
                 <tr className={same ? '' : 'changed'}>
-                  <td>{r.label}</td>
+                  <td>
+                    {r.label} {r.sym && <Tex math={r.sym} className="row-sym" />}
+                  </td>
                   <td className="r num">
                     {show(r.va)} {r.unit && numeric && <span className="muted small">{r.unit}</span>}
                   </td>

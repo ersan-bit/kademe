@@ -9,10 +9,33 @@ import {
   tierCost,
   allocation,
 } from './engine';
-import { example7, examplePackaging } from './examples';
+import { examplePackaging } from './examples';
+import { newTierId, type AnalysisDraft as Draft } from './validate';
 import { fmt, parseTrNumber } from './format';
 import type { ModelInput } from './types';
 import { validateDraft, type AnalysisDraft } from './validate';
+
+/** Test verisi: Montaj Parçası / MNT-007 (dört kademeli artımlı indirim) */
+function montaj(): Draft {
+  return {
+    productName: 'Montaj Parçası',
+    productCode: 'MNT-007',
+    unit: 'adet',
+    currency: 'USD',
+    D: '300.000',
+    A1: '80',
+    A2: '20',
+    i: '20',
+    h: '0,10',
+    hPeriod: 'aylik',
+    tiers: [
+      { id: newTierId(), upper: '10.000', unlimited: false, price: '1,00' },
+      { id: newTierId(), upper: '30.000', unlimited: false, price: '0,98' },
+      { id: newTierId(), upper: '50.000', unlimited: false, price: '0,96' },
+      { id: newTierId(), upper: '', unlimited: true, price: '0,94' },
+    ],
+  };
+}
 
 function inputOf(draft: AnalysisDraft): ModelInput {
   const v = validateDraft(draft);
@@ -55,8 +78,8 @@ describe('Türkçe sayı ayrıştırma ve biçimlendirme', () => {
   });
 });
 
-describe('Ders Örneği 7 — Montaj Parçası / MNT-007', () => {
-  const input = inputOf(example7());
+describe('Montaj Parçası / MNT-007', () => {
+  const input = inputOf(montaj());
   const params = buildParams(input);
   const result = optimize(params);
 
@@ -66,7 +89,7 @@ describe('Ders Örneği 7 — Montaj Parçası / MNT-007', () => {
     expect(params.A).toBe(100);
   });
 
-  it('V(Q) değerleri dersteki gibi', () => {
+  it('V(Q) beklenen değerleri verir', () => {
     expect(purchaseValue(params, 10000)).toBeCloseTo(10000, 8);
     expect(purchaseValue(params, 30000)).toBeCloseTo(29600, 8);
     expect(purchaseValue(params, 50000)).toBeCloseTo(48800, 8);
@@ -105,7 +128,7 @@ describe('Ders Örneği 7 — Montaj Parçası / MNT-007', () => {
   });
 });
 
-describe('Ambalaj Örneği — Sevkiyat Kolisi / AMB-001', () => {
+describe('Sevkiyat Kolisi / AMB-001', () => {
   const { params, result, comparison } = analyze(inputOf(examplePackaging()));
 
   it('V(1.200) = 57.300 TL', () => {
@@ -140,7 +163,7 @@ describe('Ambalaj Örneği — Sevkiyat Kolisi / AMB-001', () => {
 });
 
 describe('Fiyat eşiği ve eşiğin bir adım üzeri', () => {
-  const params = buildParams(inputOf(example7()));
+  const params = buildParams(inputOf(montaj()));
   it('eşikte önceki fiyat, bir adım üzerinde yeni fiyat geçerli', () => {
     expect(costAt(params, 10000).tierJ).toBe(1);
     expect(costAt(params, 10001).tierJ).toBe(2);
@@ -255,7 +278,7 @@ describe('Eşitlikte küçük Q seçilir', () => {
 });
 
 describe('Geçersiz girdiler', () => {
-  const base = example7;
+  const base = montaj;
   it('D, A₁ ve fiyatlar pozitif olmalı', () => {
     const d = base();
     d.D = '0';
@@ -329,7 +352,7 @@ describe('Geçersiz girdiler', () => {
 
 describe('Grafik verileri', () => {
   it('kırılma noktaları ve Q* veri noktası olarak bulunur, K yalnız pozitif Q için', () => {
-    const { result } = analyze(inputOf(example7()));
+    const { result } = analyze(inputOf(montaj()));
     const cd = chartData(result);
     const qs = cd.points.map((p) => p.Q);
     for (const n of [10000, 30000, 50000, 6547]) expect(qs).toContain(n);

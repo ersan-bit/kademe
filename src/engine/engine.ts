@@ -1,5 +1,4 @@
 // KADEME hesap motoru — kademeli (artımlı) fiyat indirimi altında parti büyüklüğü.
-// Ders modeli: Üretim Planlaması 2, Kademeli İndirim ve Örnek 7.
 //
 //   V(Q)  = V(Nⱼ₋₁) + cⱼ·(Q − Nⱼ₋₁),           V(0) = 0
 //   K(Q)  = A₁D/Q + A₂D/Q + D·V(Q)/Q + i·V(Q)/2 + h·Q/2

@@ -1,16 +1,35 @@
 import { Fragment, useState } from 'react';
-import { Card, COST_ITEMS, costSubst, cur as curOf, fmtQ, Formula, Qo, rangeText, unitL, vExpr, vSubst } from '../components/common';
-import { fmt, fmtMoney, fmtNum, fmtPrice, sub } from '../engine/format';
+import {
+  COST_ITEMS,
+  K_FORMULA,
+  Section,
+  cur as curOf,
+  fmtQ,
+  texCostSubst,
+  texRange,
+  texV,
+  texVAt,
+  tx,
+  txMoney,
+  txNum,
+  txPrice,
+  txQ,
+  txUnit,
+  unitL,
+} from '../components/common';
+import { Decision } from '../components/Decision';
+import { Tex } from '../components/Tex';
+import { fmt, fmtMoney, fmtPrice } from '../engine/format';
 import type { Candidate, CandidateSource, Params, TierAnalysis } from '../engine/types';
 import { type Analysis, useStore } from '../state/store';
-import { conclusionText, EmptyState, StaleBanner } from './ResultsScreen';
+import { EmptyState, StaleBanner } from './ResultsScreen';
 
 export const SOURCE_LABEL: Record<CandidateSource, string> = {
-  asagi: 'Q° aşağı yuvarlandı',
-  yukari: 'Q° yukarı yuvarlandı',
+  asagi: 'aşağı yuvarlandı',
+  yukari: 'yukarı yuvarlandı',
   'alt-sinir': 'alt sınıra çekildi',
   'ust-sinir': 'üst sınıra çekildi',
-  kirilma: 'kırılma noktası',
+  kirilma: 'fiyat kırılma noktası',
 };
 
 export function StepsScreen() {
@@ -23,63 +42,55 @@ export function StepsScreen() {
   return (
     <div className="stack">
       <StaleBanner />
-      <Card title="1. Girdilerin hesaba hazırlanması">
-        <div className="steps-grid">
-          <Formula>
-            i = %{fmtNum(params.iPercent)} = {fmtNum(params.iPercent)} / 100 = <b>{fmtNum(params.i, 6)}</b> /yıl
-          </Formula>
-          <Formula>
-            {params.hPeriod === 'aylik' ? (
-              <>
-                h = {fmtNum(params.hEntered, 6)} {cur}/{unit}/ay × 12 = <b>{fmtNum(params.h, 6)}</b> {cur}/{unit}/yıl
-              </>
-            ) : (
-              <>
-                h = <b>{fmtNum(params.h, 6)}</b> {cur}/{unit}/yıl (yıllık girildi)
-              </>
-            )}
-          </Formula>
-          <Formula>
-            A = A₁ + A₂ = {fmtNum(params.A1)} + {fmtNum(params.A2)} = <b>{fmtNum(params.A)}</b> {cur}/parti
-          </Formula>
-          <Formula>
-            Sipariş adımı = <b>{fmt(params.step, 0, 2)}</b> {unit}; N₀ = 0; son kademe üst sınırı ∞
-          </Formula>
-        </div>
-      </Card>
 
-      <Card title="2. Kademe maliyet fonksiyonu ve Qⱼ° türetimi">
+      <Section title="1. Girdilerin hesaba hazırlanması" description="Yüzde ondalığa, aylık depolama maliyeti yıllığa çevrilir; iki sipariş maliyeti toplanır.">
+        <div className="formula-list">
+          <Tex block math={`i = \\frac{${txNum(params.iPercent)}}{100} = ${txNum(params.i, 6)}${txUnit('/yıl')}`} />
+          <Tex
+            block
+            math={
+              params.hPeriod === 'aylik'
+                ? `h = ${txNum(params.hEntered, 6)} \\times 12 = ${txNum(params.h, 6)}${txUnit(`${cur}/${unit}/yıl`)}`
+                : `h = ${txNum(params.h, 6)}${txUnit(`${cur}/${unit}/yıl`)}`
+            }
+          />
+          <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(`${cur}/sipariş`)}`} />
+          <Tex block math={`\\Delta Q = ${tx(params.step, 0, 2)}${txUnit(unit)}, \\qquad N_0 = 0, \\qquad N_{\\text{son}} = \\infty`} />
+        </div>
+      </Section>
+
+      <Section title="2. Maliyet fonksiyonu ve teorik sipariş miktarı">
         <div className="derivation">
-          <Formula>V(Q) = V(N{sub('j-1')}) + c{sub('j')} × (Q − N{sub('j-1')}), &nbsp; V(0) = 0</Formula>
-          <Formula>
-            K(Q) = A₁D/Q + A₂D/Q + D·V(Q)/Q + i·V(Q)/2 + h·Q/2
-          </Formula>
-          <p className="muted">
-            Kademe j aralığında V(Q) = c{sub('j')}Q + F{sub('j')} yazılır; burada F{sub('j')} = V(N{sub('j-1')}) − c{sub('j')}N{sub('j-1')}. Yerine konunca:
+          <p>Siparişin toplam tutarı, her kademeye düşen miktarın kendi fiyatıyla çarpılıp toplanmasıyla bulunur:</p>
+          <Tex block math="V(Q) = V(N_{j-1}) + c_j\,(Q - N_{j-1}), \qquad V(0) = 0" />
+          <p>Yıllık ortalama toplam maliyet beş kalemden oluşur:</p>
+          <Tex block math={K_FORMULA} />
+          <p>
+            Kademe <Tex math="j" /> içinde <Tex math="V(Q) = c_j Q + F_j" /> yazılabilir. Burada:
           </p>
-          <Formula>
-            K{sub('j')}(Q) = D(A + F{sub('j')})/Q + Dc{sub('j')} + iF{sub('j')}/2 + (ic{sub('j')} + h)Q/2
-          </Formula>
-          <Formula>
-            dK{sub('j')}/dQ = −D(A + F{sub('j')})/Q² + (ic{sub('j')} + h)/2 = 0 &nbsp;⇒&nbsp; Q{sub('j')}° = √[2D(A + F{sub('j')}) / (ic{sub('j')} + h)]
-          </Formula>
-          <p className="muted">
-            İkinci türev 2D(A + F{sub('j')})/Q³ &gt; 0 olduğundan Q{sub('j')}° kademe fonksiyonunun minimumudur. Q{sub('j')}° kendi aralığında değilse, kademe aralığındaki en iyi
-            nokta sınırdadır.
+          <Tex block math="F_j = V(N_{j-1}) - c_j N_{j-1}, \qquad A = A_1 + A_2" />
+          <p>Yerine konunca kademeye özgü maliyet fonksiyonu:</p>
+          <Tex block math="K_j(Q) = \frac{D\,(A + F_j)}{Q} + D\,c_j + \frac{i\,F_j}{2} + \frac{(i\,c_j + h)\,Q}{2}" />
+          <p>Türevi sıfıra eşitlenir:</p>
+          <Tex block math="\frac{dK_j}{dQ} = -\frac{D\,(A + F_j)}{Q^2} + \frac{i\,c_j + h}{2} = 0" />
+          <Tex block math="Q_j^{\circ} = \sqrt{\frac{2D\,(A + F_j)}{i\,c_j + h}}" />
+          <p>
+            İkinci türev <Tex math="\tfrac{2D(A+F_j)}{Q^3}" /> pozitif olduğundan bu nokta kademe içindeki en düşük maliyettir. Değer kendi aralığında değilse kademedeki en iyi
+            miktar aralığın sınırındadır.
           </p>
         </div>
-      </Card>
+      </Section>
 
-      <Card
+      <Section
         title="3. Aday tablosu"
-        subtitle="Her kademede Qⱼ° iki yönde sipariş adımına yuvarlanır, geçerli aralığa [Nⱼ₋₁ + adım, Nⱼ] sınırlanır ve sonlu kırılma noktaları da maliyetlendirilir. Ayrıntı için bir satıra tıklayın."
+        description="Her kademede teorik miktar sipariş adımına aşağı ve yukarı yuvarlanır, kademe aralığına sınırlanır; fiyat kırılma noktaları da ayrıca hesaplanır. Ayrıntı için satıra tıklayın."
       >
         <CandidateTable analysis={analysis} interactive />
-      </Card>
+      </Section>
 
-      <Card title="4. Sonuç" className="conclusion-card">
-        <p className="conclusion">{conclusionText(analysis)}</p>
-      </Card>
+      <Section title="4. Sonuç">
+        <Decision analysis={analysis} compact />
+      </Section>
     </div>
   );
 }
@@ -88,30 +99,37 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
   const { params, result } = analysis;
   const [open, setOpen] = useState<number | null>(null);
   const cur = curOf(params);
-  const unit = unitL(params);
-  const cols = 10;
+  const cols = interactive ? 10 : 9;
 
   return (
     <div className="table-wrap">
       <table className="table cand-table">
         <thead>
           <tr>
-            <th className="c">Kademe j</th>
-            <th>Parti büyüklüğü aralığı</th>
+            <th className="c">Kademe</th>
+            <th>Aralık</th>
             <th className="r">
-              c{sub('j')} ({cur}/{unit})
+              <Tex math="c_j" />
             </th>
             <th className="r">
-              V(N{sub('j-1')}) ({cur})
+              <Tex math="V(N_{j-1})" />
             </th>
-            <th>V(Q) ifadesi</th>
+            <th>
+              <Tex math="V(Q)" />
+            </th>
             <th className="r">
-              Teorik Q{sub('j')}°
+              <Tex math="Q_j^{\circ}" />
             </th>
-            <th>Aralık uygunluğu</th>
-            <th className="r">Geçerli aday Q</th>
-            <th className="r">K(Q) ({cur}/yıl)</th>
-            {interactive && <th className="c no-print"><span className="sr-only">Ayrıntı</span></th>}
+            <th>Aralıkta mı?</th>
+            <th className="r">Aday miktar</th>
+            <th className="r">
+              <Tex math="K(Q)" /> ({cur}/yıl)
+            </th>
+            {interactive && (
+              <th className="c no-print">
+                <span className="sr-only">Ayrıntı</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -119,11 +137,12 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
             ta.candidates.map((c, k) => {
               const first = k === 0;
               const isOpen = interactive && open === c.Q;
+              const toggle = () => setOpen(isOpen ? null : c.Q);
               return (
                 <Fragment key={c.Q}>
                   <tr
                     className={`${first ? 'group-start' : 'group-cont'} ${c.isBest ? 'best-row' : ''} ${interactive ? 'clickable' : ''} ${isOpen ? 'open' : ''}`}
-                    onClick={interactive ? () => setOpen(isOpen ? null : c.Q) : undefined}
+                    onClick={interactive ? toggle : undefined}
                     tabIndex={interactive ? 0 : undefined}
                     aria-expanded={interactive ? isOpen : undefined}
                     onKeyDown={
@@ -131,33 +150,45 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
                         ? (e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
-                              setOpen(isOpen ? null : c.Q);
+                              toggle();
                             }
                           }
                         : undefined
                     }
                   >
-                    <td className="c">{first ? <span className="tier-badge">{ta.tier.j}</span> : <span className="rep">{ta.tier.j}</span>}</td>
-                    <td className="num nowrap">{rangeText(params, ta.tier)}</td>
-                    <td className="r num">{fmtPrice(ta.tier.price)}</td>
-                    <td className="r num">{fmtMoney(ta.tier.Vlower)}</td>
-                    <td className="num nowrap">{vExpr(params, ta.tier)}</td>
-                    <td className="r num">{fmt(ta.Q0, 2, 2)}</td>
-                    <td>
-                      <span className={`pill ${ta.inRange ? 'pill-ok' : 'pill-out'}`}>{ta.inRange ? 'Aralıkta' : 'Aralık dışında'}</span>
-                    </td>
+                    {first ? (
+                      <>
+                        <td className="c num tier-no">{ta.tier.j}</td>
+                        <td className="nowrap">
+                          <Tex math={texRange(params, ta.tier)} />
+                        </td>
+                        <td className="r num">{fmtPrice(ta.tier.price)}</td>
+                        <td className="r num">{fmtMoney(ta.tier.Vlower)}</td>
+                        <td className="nowrap">
+                          <Tex math={texV(params, ta.tier)} />
+                        </td>
+                        <td className="r num">{fmt(ta.Q0, 2, 2)}</td>
+                        <td>
+                          <span className={`status ${ta.inRange ? 'status-in' : 'status-out'}`}>{ta.inRange ? 'Aralıkta' : 'Aralık dışında'}</span>
+                        </td>
+                      </>
+                    ) : (
+                      <td colSpan={7} className="cont-cell" aria-label={`${ta.tier.j}. kademenin diğer adayı`} />
+                    )}
                     <td className="r num">
                       <strong>{fmtQ(params, c.Q)}</strong>
                       <div className="src">{c.sources.map((s) => SOURCE_LABEL[s]).join(', ')}</div>
                     </td>
                     <td className="r num">
                       {fmtMoney(c.cost.total)}
-                      {c.isBest && <div className="best-tag">Q* — en düşük</div>}
+                      {c.isBest && <div className="best-tag">Önerilen</div>}
                     </td>
                     {interactive && (
                       <td className="c no-print">
                         <span className={`chev ${isOpen ? 'up' : ''}`} aria-hidden="true">
-                          ▾
+                          <svg width="12" height="12" viewBox="0 0 12 12">
+                            <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
                         </span>
                       </td>
                     )}
@@ -165,7 +196,7 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
                   {isOpen && (
                     <tr className="detail-row">
                       <td colSpan={cols}>
-                        <CandidateDetail params={params} ta={ta} c={c} />
+                        <CandidateDetail params={params} ta={ta} c={c} cur={cur} />
                       </td>
                     </tr>
                   )}
@@ -179,58 +210,56 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
   );
 }
 
-function CandidateDetail({ params, ta, c }: { params: Params; ta: TierAnalysis; c: Candidate }) {
+function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnalysis; c: Candidate; cur: string }) {
   const t = ta.tier;
-  const cur = curOf(params);
-  const unit = unitL(params);
   const j = t.j;
-  const lowerOk = c.Q > t.lower;
-  const upperOk = t.upper === null || c.Q <= t.upper;
+  const ok = c.Q > t.lower && (t.upper === null || c.Q <= t.upper);
+  const rangeCheck = t.upper === null ? `${txQ(params, c.Q)} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${txQ(params, c.Q)} \\le ${txQ(params, t.upper)}`;
+  const validRange = ta.validHigh === null ? `[${txQ(params, ta.validLow)},\\ \\infty)` : `[${txQ(params, ta.validLow)},\\ ${txQ(params, ta.validHigh)}]`;
   return (
     <div className="detail">
       <div className="detail-col">
-        <h4>Teorik Q° hesabı</h4>
-        <Formula>
-          F{sub(j)} = V(N{sub(j - 1)}) − c{sub(j)}N{sub(j - 1)} = {fmtMoney(t.Vlower)} − {fmtPrice(t.price)} × {fmtQ(params, t.lower)} = <b>{fmt(t.F, 2, 4)}</b>
-        </Formula>
-        <Formula>
-          {Qo(j)} = √[2D(A + F{sub(j)}) / (ic{sub(j)} + h)]
-          <br />= √[2 × {fmtNum(params.D)} × ({fmtNum(params.A)} + {fmt(t.F, 0, 4)}) / ({fmtNum(params.i, 6)} × {fmtPrice(t.price)} + {fmtNum(params.h, 6)})]
-          <br />= √[{fmt(ta.numer, 0, 2)} / {fmt(ta.denom, 0, 6)}] = <b>{fmt(ta.Q0, 2, 2)}</b> {unit}
-        </Formula>
+        <h4>Teorik miktar</h4>
+        <Tex block math={`F_{${j}} = V(N_{${j - 1}}) - c_{${j}} N_{${j - 1}} = ${txMoney(t.Vlower)} - ${txPrice(t.price)} \\times ${txQ(params, t.lower)} = ${tx(t.F, 2, 4)}`} />
+        <Tex
+          block
+          math={`Q_{${j}}^{\\circ} = \\sqrt{\\frac{2 \\times ${txNum(params.D)} \\times (${txNum(params.A)} + ${tx(t.F, 0, 4)})}{${txNum(params.i, 6)} \\times ${txPrice(t.price)} + ${txNum(params.h, 6)}}} = \\sqrt{\\frac{${tx(ta.numer, 0, 2)}}{${tx(ta.denom, 0, 6)}}} = ${tx(ta.Q0, 2, 2)}`}
+        />
         <h4>Yuvarlama ve sınır kontrolü</h4>
-        <Formula>
-          Aşağı: {fmtQ(params, ta.floorQ)} · Yukarı: {fmtQ(params, ta.ceilQ)} · Geçerli aralık: [{fmtQ(params, ta.validLow)}, {ta.validHigh === null ? '∞' : fmtQ(params, ta.validHigh)}]
-        </Formula>
-        <Formula>
-          N{sub(j - 1)} &lt; Q ≤ N{sub(j)}: {fmtQ(params, t.lower)} &lt; {fmtQ(params, c.Q)} ≤ {t.upper === null ? '∞' : fmtQ(params, t.upper)} →{' '}
-          <b className={lowerOk && upperOk ? 'ok-text' : 'warn-text'}>{lowerOk && upperOk ? 'geçerli' : 'geçersiz'}</b>
-        </Formula>
-        <p className="muted small">
-          Q{sub(j)}° {ta.inRange ? 'kendi aralığında olduğundan iki yöndeki yuvarlama adayları geçerlidir.' : 'aralık dışında olduğundan adaylar kademenin en yakın geçerli sınırına çekilmiştir.'}{' '}
-          Bu aday: {c.sources.map((s) => SOURCE_LABEL[s]).join(', ')}.
+        <Tex
+          block
+          math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\quad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}, \\quad \\text{geçerli aralık } ${validRange}`}
+        />
+        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{${ok ? 'geçerli' : 'geçersiz'}}`} />
+        <p className="detail-note">
+          {ta.inRange
+            ? 'Teorik miktar kendi aralığında; aşağı ve yukarı yuvarlanan iki miktar da aday.'
+            : 'Teorik miktar aralığın dışında; aday, kademenin en yakın geçerli sınırına çekildi.'}{' '}
+          Bu satırdaki miktar: {c.sources.map((s) => SOURCE_LABEL[s]).join(', ')}.
         </p>
       </div>
       <div className="detail-col">
-        <h4>Q = {fmtQ(params, c.Q)} için maliyet kalemleri</h4>
-        <Formula>
-          V(Q) = {vSubst(params, t, c.Q)} = <b>{fmtMoney(c.cost.V)}</b> {cur}
-        </Formula>
+        <h4>
+          <Tex math={`Q = ${txQ(params, c.Q)}`} /> için maliyet kalemleri
+        </h4>
+        <Tex block math={`V(Q) = ${texVAt(params, t, c.Q)} = ${txMoney(c.cost.V)}${txUnit(cur)}`} />
         <table className="table mini">
           <tbody>
             {COST_ITEMS.map((it) => (
               <tr key={it.key}>
-                <td>
-                  {it.label} <span className="muted">({it.formula})</span>
+                <td>{it.label}</td>
+                <td className="nowrap">
+                  <Tex math={`${it.tex} = ${texCostSubst(params, c.cost, it.key)}`} />
                 </td>
-                <td className="num muted nowrap">{costSubst(params, c.cost, it.key)}</td>
                 <td className="r num">{fmtMoney(c.cost[it.key] as number)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={2}>K(Q) toplam ({cur}/yıl)</td>
+              <td colSpan={2}>
+                Toplam <Tex math="K(Q)" /> ({cur}/yıl)
+              </td>
               <td className="r num strong">{fmtMoney(c.cost.total)}</td>
             </tr>
           </tfoot>

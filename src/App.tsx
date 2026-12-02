@@ -1,25 +1,29 @@
 import { useEffect } from 'react';
-import { Logo, draftTitle } from './components/common';
+import { Logo } from './components/common';
 import { useStore, type ScreenId } from './state/store';
+import { setTheme, useTheme } from './state/theme';
 import { AnalysisScreen } from './screens/AnalysisScreen';
 import { TiersScreen } from './screens/TiersScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
 import { StepsScreen } from './screens/StepsScreen';
 import { ScenariosScreen } from './screens/ScenariosScreen';
+import { ReportButton } from './screens/ResultsScreen';
+import { PrintReport } from './components/PrintReport';
+import { exportReport } from './state/report';
 
 const NAV: { id: ScreenId; label: string; hint: string }[] = [
-  { id: 'analiz', label: 'Analiz Oluştur', hint: 'Ürün ve maliyet girdileri' },
-  { id: 'kademeler', label: 'Fiyat Kademeleri', hint: 'Nⱼ ve cⱼ tablosu' },
-  { id: 'sonuclar', label: 'Sonuçlar', hint: 'Q*, K(Q*) ve grafikler' },
-  { id: 'adimlar', label: 'Hesap Adımları', hint: 'Adaylar ve formüller' },
+  { id: 'analiz', label: 'Analiz oluştur', hint: 'Ürün, talep ve maliyetler' },
+  { id: 'kademeler', label: 'Fiyat kademeleri', hint: 'Sınırlar ve birim fiyatlar' },
+  { id: 'sonuclar', label: 'Sonuçlar', hint: 'Öneri, maliyet ve grafikler' },
+  { id: 'adimlar', label: 'Hesap adımları', hint: 'Adaylar ve formüller' },
   { id: 'senaryolar', label: 'Senaryolar', hint: 'Kaydet ve karşılaştır' },
 ];
 
 const TITLES: Record<ScreenId, string> = {
-  analiz: 'Analiz Oluştur',
-  kademeler: 'Fiyat Kademeleri',
+  analiz: 'Analiz oluştur',
+  kademeler: 'Fiyat kademeleri',
   sonuclar: 'Sonuçlar',
-  adimlar: 'Hesap Adımları',
+  adimlar: 'Hesap adımları',
   senaryolar: 'Senaryolar',
 };
 
@@ -33,71 +37,81 @@ export default function App() {
     return () => clearTimeout(t);
   }, [notice, setNotice]);
 
-  const navState = (id: ScreenId): 'done' | 'warn' | '' => {
-    if (id === 'analiz') return Object.keys(s.validation.fieldErrors).length ? 'warn' : 'done';
-    if (id === 'kademeler') return s.validation.tierErrors.some((e) => e.upper || e.price) ? 'warn' : 'done';
-    if (id === 'sonuclar' || id === 'adimlar') return s.analysis ? (s.stale ? 'warn' : 'done') : '';
-    if (id === 'senaryolar') return s.scenarios.length ? 'done' : '';
-    return '';
+  // Masaüstü menüsündeki "Raporu PDF olarak kaydet" komutu buraya bağlanır.
+  useEffect(() => {
+    window.kademeExportPdf = () => {
+      if (!s.analysis) {
+        setNotice({ kind: 'error', text: 'Rapor için önce Hesapla’ya basın.' });
+        return;
+      }
+      exportReport(s.calcDraft).then((r) => {
+        if (r.ok && r.path) setNotice({ kind: 'ok', text: `Rapor kaydedildi: ${r.path}` });
+        else if (r.error) setNotice({ kind: 'error', text: `Rapor kaydedilemedi: ${r.error}` });
+      });
+    };
+  }, [s.analysis, s.calcDraft, setNotice]);
+
+  const needsAttention = (id: ScreenId): boolean => {
+    if (id === 'analiz') return s.showErrors && Object.keys(s.validation.fieldErrors).length > 0;
+    if (id === 'kademeler') return s.showErrors && s.validation.tierErrors.some((e) => e.upper || e.price);
+    if (id === 'sonuclar' || id === 'adimlar') return s.stale;
+    return false;
   };
+
+  const resultScreen = screen === 'sonuclar' || screen === 'adimlar' || screen === 'senaryolar';
+  const calcIsPrimary = !s.analysis || s.stale || !resultScreen;
 
   return (
     <div className="app">
       <aside className="sidebar no-print">
         <div className="brand">
           <Logo />
-          <div>
-            <div className="brand-name">KADEME</div>
-            <div className="brand-sub">Kademeli İndirim Analizi</div>
+          <div className="brand-text">
+            <span className="brand-name">KADEME</span>
+            <span className="brand-sub">Kademeli indirim analizi</span>
           </div>
         </div>
         <nav className="nav" aria-label="Ekranlar">
-          {NAV.map((n, idx) => {
-            const st = navState(n.id);
-            return (
-              <button
-                key={n.id}
-                className={`nav-item ${screen === n.id ? 'active' : ''}`}
-                onClick={() => go(n.id)}
-                aria-current={screen === n.id ? 'page' : undefined}
-              >
-                <span className={`nav-num ${st}`}>{idx + 1}</span>
-                <span className="nav-text">
-                  <span className="nav-label">{n.label}</span>
-                  <span className="nav-hint">{n.hint}</span>
-                </span>
-              </button>
-            );
-          })}
+          <ol>
+            {NAV.map((n, idx) => (
+              <li key={n.id}>
+                <button className={`nav-item ${screen === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={screen === n.id ? 'page' : undefined}>
+                  <span className="nav-num">{idx + 1}</span>
+                  <span className="nav-text">
+                    <span className="nav-label">{n.label}</span>
+                    <span className="nav-hint">{n.hint}</span>
+                  </span>
+                  {needsAttention(n.id) && <span className="nav-flag" title="Dikkat gerektiriyor" aria-label="Dikkat gerektiriyor" />}
+                </button>
+              </li>
+            ))}
+          </ol>
         </nav>
         <div className="sidebar-foot">
-          <div className="foot-label">Çalışılan analiz</div>
-          <div className="foot-value">{draftTitle(s.draft)}</div>
+          <div className="foot-product">{s.draft.productName || 'Adsız ürün'}</div>
+          {s.draft.productCode && <div className="foot-code">{s.draft.productCode}</div>}
           {s.scenarioId && s.scenarioName && <div className="foot-scn">Senaryo: {s.scenarioName}</div>}
-          <div className="foot-note">Veriler yalnız bu bilgisayarda saklanır.</div>
+          <p className="foot-note">Kayıtlar bu bilgisayarda tutulur.</p>
+          <ThemeSwitch />
         </div>
       </aside>
 
-      <div className="main">
+      <div className={`main screen-${screen}`}>
         <header className="topbar no-print">
           <div className="topbar-title">
             <h1>{TITLES[screen]}</h1>
-            <span className="crumb">{draftTitle(s.draft)}</span>
           </div>
           <div className="topbar-right">
-            {s.stale && (
-              <span className="stale-pill" role="status">
-                Girdiler değişti — yeniden hesaplayın
-              </span>
-            )}
-            {!s.analysis && !s.stale && <span className="stale-pill neutral">Henüz hesaplanmadı</span>}
+            {s.stale && <span className="stale-note">Girdiler değişti</span>}
+            {!s.analysis && !s.stale && <span className="quiet-note">Henüz hesaplanmadı</span>}
+            <ReportButton />
             <button
-              className={`btn ${s.analysis && !s.stale && (screen === 'sonuclar' || screen === 'adimlar' || screen === 'senaryolar') ? 'btn-outline' : 'btn-primary'}`}
+              className={`btn ${calcIsPrimary ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => {
                 if (s.calculate() && (screen === 'analiz' || screen === 'kademeler')) go('sonuclar');
               }}
             >
-              <CalcIcon /> Hesapla
+              Hesapla
             </button>
           </div>
         </header>
@@ -115,16 +129,25 @@ export default function App() {
           {screen === 'adimlar' && <StepsScreen />}
           {screen === 'senaryolar' && <ScenariosScreen />}
         </main>
+        <PrintReport />
       </div>
     </div>
   );
 }
 
-export function CalcIcon() {
+function ThemeSwitch() {
+  const theme = useTheme();
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="2.5" y="1.5" width="11" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5 4.5h6M5 8h1.5M9.5 8H11M5 11h1.5M9.5 11H11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
+    <div className="theme-switch" role="group" aria-label="Görünüm">
+      <span>Görünüm</span>
+      <div className="segmented">
+        <button className={theme === 'light' ? 'on' : ''} aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>
+          Açık
+        </button>
+        <button className={theme === 'dark' ? 'on' : ''} aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>
+          Koyu
+        </button>
+      </div>
+    </div>
   );
 }

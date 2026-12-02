@@ -19,7 +19,7 @@ interface WorkState {
   scenarioId: string | null;
 }
 
-const WORK_KEY = 'kademe:calisma:v1';
+const WORK_KEY = 'kademe:calisma:v2';
 const SCEN_KEY = 'kademe:senaryolar:v1';
 
 function load<T>(key: string, fallback: T): T {
@@ -176,7 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!sc) return;
       setWork((w) => ({ ...w, draft: clone(sc.draft), scenarioName: `${sc.name} (kopya)`, scenarioId: null }));
       setShowErrors(false);
-      setNotice({ kind: 'info', text: `“${sc.name}” kopyalandı. Değişiklikleri yapıp yeni senaryo olarak kaydedin.` });
+      setNotice({ kind: 'info', text: `“${sc.name}” kopyalandı. Değişiklikleri yapın ve Senaryolar ekranından yeni senaryo olarak kaydedin.` });
       go('analiz');
     },
     [scenarios, go],

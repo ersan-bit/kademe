@@ -1,8 +1,8 @@
 {
   "name": "kademe",
   "private": true,
-  "version": "1.0.0",
-  "description": "KADEME | Kademeli İndirim Analizi — Üretim Planlaması dersi için kademeli (artımlı) fiyat indirimi altında ekonomik sipariş miktarı analizi",
+  "version": "1.1.0",
+  "description": "KADEME: kademeli (artımlı) fiyat indirimi altında ekonomik sipariş miktarı analizi",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,12 +14,14 @@
     "dist:win": "vite build && electron-builder --win portable nsis"
   },
   "devDependencies": {
-    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@types/katex": "^0.16.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
+    "katex": "^0.19.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
@@ -33,7 +35,7 @@
   "build": {
     "appId": "tr.edu.uretimplanlamasi.kademe",
     "productName": "KADEME",
-    "copyright": "KADEME — Üretim Planlaması",
+    "copyright": "KADEME",
     "directories": {
       "output": "release",
       "buildResources": "build"

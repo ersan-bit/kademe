@@ -1,14 +1,27 @@
-import { Card } from '../components/common';
+import type { ReactNode } from 'react';
+import { tx, txUnit } from '../components/common';
 import { Field, Segmented } from '../components/Field';
-import { example7, examplePackaging } from '../engine/examples';
+import { Tex } from '../components/Tex';
 import { fmt, parseTrNumber } from '../engine/format';
 import type { Currency, Unit } from '../engine/types';
 import { CURRENCY_LABEL, UNIT_LABEL, UNIT_STEP } from '../engine/types';
 import type { AnalysisDraft, FieldKey } from '../engine/validate';
 import { useStore } from '../state/store';
 
+function FormSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
+  return (
+    <section className="form-section">
+      <div className="form-section-intro">
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      <div className="form-section-fields">{children}</div>
+    </section>
+  );
+}
+
 export function AnalysisScreen() {
-  const { draft, setDraft, replaceDraft, validation, showErrors, go, setNotice } = useStore();
+  const { draft, setDraft, validation, showErrors, go } = useStore();
   const cur = CURRENCY_LABEL[draft.currency];
   const unit = UNIT_LABEL[draft.unit];
 
@@ -19,136 +32,146 @@ export function AnalysisScreen() {
   };
 
   const hNum = parseTrNumber(draft.h);
-  const hYear = hNum !== null && !Number.isNaN(hNum) ? (draft.hPeriod === 'aylik' ? hNum * 12 : hNum) : null;
+  const hValid = hNum !== null && !Number.isNaN(hNum) && hNum >= 0;
   const iNum = parseTrNumber(draft.i);
-
-  const loadExample = (which: 7 | 'amb') => {
-    const d = which === 7 ? example7() : examplePackaging();
-    replaceDraft(d, which === 7 ? 'Ders Örneği 7' : 'Ambalaj Örneği');
-    setNotice({ kind: 'info', text: `${which === 7 ? 'Ders Örneği 7' : 'Ambalaj Örneği'} yüklendi. Sonuç için “Hesapla”ya basın.` });
-  };
+  const iValid = iNum !== null && !Number.isNaN(iNum) && iNum >= 0;
 
   return (
     <div className="stack">
-      <div className="example-bar">
-        <div>
-          <strong>Hazır örnekler</strong>
-          <span className="muted"> — girdileri ve fiyat kademelerini birlikte doldurur.</span>
-        </div>
-        <div className="btn-row">
-          <button className="btn btn-outline" onClick={() => loadExample(7)}>
-            Ders Örneği 7’yi Yükle
-          </button>
-          <button className="btn btn-outline" onClick={() => loadExample('amb')}>
-            Ambalaj Örneğini Yükle
-          </button>
-        </div>
-      </div>
-
-      <Card title="Ürün" subtitle="Analizin hangi hammadde veya montaj parçası için yapıldığını belirtin.">
-        <div className="grid-2">
-          <Field id="productName" label="Ürün adı" numeric={false} value={draft.productName} onChange={(v) => set('productName', v)} placeholder="ör. Montaj Parçası" hint="Rapor ve senaryo listesinde görünür." />
-          <Field id="productCode" label="Ürün kodu" numeric={false} value={draft.productCode} onChange={(v) => set('productCode', v)} placeholder="ör. MNT-007" hint="Stok veya malzeme kodu." />
-        </div>
-        <div className="grid-2">
-          <div className="field">
-            <span className="field-label">Birim</span>
-            <Segmented<Unit>
-              label="Birim"
-              value={draft.unit}
-              onChange={(v) => set('unit', v)}
-              options={[
-                { value: 'adet', label: 'adet' },
-                { value: 'kg', label: 'kg' },
-                { value: 'metre', label: 'metre' },
-              ]}
-            />
-            <p className="field-hint">
-              Sipariş adımı: <strong>{fmt(UNIT_STEP[draft.unit], 0, 2)} {unit}</strong>. Q ve kademe sınırları bu adıma uymalıdır.
-            </p>
+      <div className="form-sheet">
+        <FormSection title="Ürün" description="Analizin hangi hammadde veya parça için yapıldığı. Ad ve kod raporlarda ve senaryo listesinde görünür.">
+          <div className="grid-2">
+            <Field id="productName" label="Ürün adı" numeric={false} value={draft.productName} onChange={(v) => set('productName', v)} placeholder="Örneğin montaj parçası" />
+            <Field id="productCode" label="Ürün kodu" numeric={false} value={draft.productCode} onChange={(v) => set('productCode', v)} placeholder="Örneğin MNT-007" />
           </div>
-          <div className="field">
-            <span className="field-label">Para birimi</span>
-            <Segmented<Currency>
-              label="Para birimi"
-              value={draft.currency}
-              onChange={(v) => set('currency', v)}
-              options={[
-                { value: 'TRY', label: 'TRY (TL)' },
-                { value: 'USD', label: 'USD' },
-              ]}
-            />
-            <p className="field-hint">Tüm maliyetler ve fiyatlar bu para biriminde girilir.</p>
-          </div>
-        </div>
-      </Card>
-
-      <Card title="Talep ve maliyet parametreleri" subtitle="Sabit yıllık talep, sabit parti büyüklüğü, partinin tek seferde teslimi; stok dışı kalmaya izin verilmez.">
-        <div className="grid-2">
-          <Field id="D" symbol="D" label="Yıllık gereksinim" unit={`${unit}/yıl`} value={draft.D} onChange={(v) => set('D', v)} error={err('D')} hint="Bir yılda kullanılacak toplam miktar. Pozitif olmalı." placeholder="ör. 300.000" />
-          <Field id="A1" symbol="A₁" label="Sipariş verme maliyeti" unit={`${cur}/parti`} value={draft.A1} onChange={(v) => set('A1', v)} error={err('A1')} hint="Her sipariş için katlanılan sabit maliyet. Pozitif olmalı." placeholder="ör. 80" />
-          <Field id="A2" symbol="A₂" label="İlave parti maliyeti" unit={`${cur}/parti`} value={draft.A2} onChange={(v) => set('A2', v)} error={err('A2')} hint="Teslim alma, kontrol vb. parti başına ek maliyet. Varsayılan 0." />
-          <Field
-            id="i"
-            symbol="i"
-            label="Yıllık stokta bulundurma maliyet oranı"
-            prefix="%"
-            unit="/yıl"
-            value={draft.i}
-            onChange={(v) => set('i', v)}
-            error={err('i')}
-            hint={
-              <>
-                Stok değerinin yıllık yüzdesi. Hesapta ondalığa çevrilir
-                {iNum !== null && !Number.isNaN(iNum) && iNum >= 0 ? (
-                  <>
-                    : <span className="num-inline">%{fmt(iNum, 0, 4)} → {fmt(iNum / 100, 0, 6)}</span>
-                  </>
-                ) : (
-                  '.'
-                )}
-              </>
-            }
-            placeholder="ör. 20"
-          />
-          <Field
-            id="h"
-            symbol="h"
-            label="Birim depolama maliyeti"
-            unit={`${cur}/${unit}/${draft.hPeriod === 'aylik' ? 'ay' : 'yıl'}`}
-            value={draft.h}
-            onChange={(v) => set('h', v)}
-            error={err('h')}
-            addon={
-              <Segmented
-                label="h dönemi"
-                value={draft.hPeriod}
-                onChange={(v) => set('hPeriod', v)}
+          <div className="grid-2">
+            <div className="field">
+              <span className="field-label">Birim</span>
+              <Segmented<Unit>
+                label="Birim"
+                value={draft.unit}
+                onChange={(v) => set('unit', v)}
                 options={[
-                  { value: 'aylik', label: 'Aylık' },
-                  { value: 'yillik', label: 'Yıllık' },
+                  { value: 'adet', label: 'Adet' },
+                  { value: 'kg', label: 'Kilogram' },
+                  { value: 'metre', label: 'Metre' },
                 ]}
               />
-            }
-            hint={
-              <>
-                Örnek 7’de k ile gösterilir. Varsayılan 0.
-                {draft.hPeriod === 'aylik' && hYear !== null && hNum !== null && hNum >= 0 && (
+              <p className="field-hint">
+                Sipariş miktarı {fmt(UNIT_STEP[draft.unit], 0, 2)} {unit} adımlarla artar. Kademe sınırları da bu adıma uymalıdır.
+              </p>
+            </div>
+            <div className="field">
+              <span className="field-label">Para birimi</span>
+              <Segmented<Currency>
+                label="Para birimi"
+                value={draft.currency}
+                onChange={(v) => set('currency', v)}
+                options={[
+                  { value: 'TRY', label: 'Türk lirası' },
+                  { value: 'USD', label: 'ABD doları' },
+                ]}
+              />
+              <p className="field-hint">Bütün maliyet ve fiyatlar bu para biriminde girilir.</p>
+            </div>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Talep ve maliyetler"
+          description="Talep yıl boyunca sabit hızla oluşur, her sipariş tek seferde teslim alınır ve stoksuz kalmaya izin verilmez."
+        >
+          <div className="grid-2">
+            <Field
+              id="D"
+              symbol="D"
+              label="Yıllık gereksinim"
+              unit={`${unit}/yıl`}
+              value={draft.D}
+              onChange={(v) => set('D', v)}
+              error={err('D')}
+              hint="Bir yılda kullanılacak toplam miktar."
+              placeholder="300.000"
+            />
+            <Field
+              id="A1"
+              symbol="A_1"
+              label="Sipariş verme maliyeti"
+              unit={`${cur}/sipariş`}
+              value={draft.A1}
+              onChange={(v) => set('A1', v)}
+              error={err('A1')}
+              hint="Her sipariş için ödenen sabit tutar."
+              placeholder="80"
+            />
+            <Field
+              id="A2"
+              symbol="A_2"
+              label="İlave parti maliyeti"
+              unit={`${cur}/sipariş`}
+              value={draft.A2}
+              onChange={(v) => set('A2', v)}
+              error={err('A2')}
+              hint="Teslim alma, kalite kontrol gibi siparişe bağlı ek tutar. Yoksa 0 bırakın."
+            />
+            <Field
+              id="i"
+              symbol="i"
+              label="Stokta bulundurma oranı"
+              prefix="%"
+              unit="yıllık"
+              value={draft.i}
+              onChange={(v) => set('i', v)}
+              error={err('i')}
+              placeholder="20"
+              hint={
+                iValid ? (
                   <>
-                    {' '}
-                    Yıllığa çevrilir: <span className="num-inline">{fmt(hNum, 0, 6)} × 12 = {fmt(hYear, 0, 6)} {cur}/{unit}/yıl</span>
+                    Hesapta ondalığa çevrilir: <Tex math={`i = \\tfrac{${tx(iNum as number, 0, 4)}}{100} = ${tx((iNum as number) / 100, 0, 6)}`} />
                   </>
-                )}
-              </>
-            }
-          />
-        </div>
-      </Card>
+                ) : (
+                  'Stokta bekleyen malın değerine yıllık uygulanan oran.'
+                )
+              }
+            />
+            <Field
+              id="h"
+              symbol="h"
+              label="Birim depolama maliyeti"
+              unit={`${cur}/${unit}/${draft.hPeriod === 'aylik' ? 'ay' : 'yıl'}`}
+              value={draft.h}
+              onChange={(v) => set('h', v)}
+              error={err('h')}
+              addon={
+                <Segmented
+                  label="Depolama maliyetinin dönemi"
+                  value={draft.hPeriod}
+                  onChange={(v) => set('hPeriod', v)}
+                  options={[
+                    { value: 'aylik', label: 'Aylık' },
+                    { value: 'yillik', label: 'Yıllık' },
+                  ]}
+                />
+              }
+              hint={
+                draft.hPeriod === 'aylik' && hValid ? (
+                  <>
+                    Yıllığa çevrilir:{' '}
+                    <Tex math={`h = ${tx(hNum as number, 0, 6)} \\times 12 = ${tx((hNum as number) * 12, 0, 6)}${txUnit(`${cur}/${unit}/yıl`)}`} />
+                  </>
+                ) : (
+                  'Bir birimi bir dönem depolamanın maliyeti. Yoksa 0 bırakın.'
+                )
+              }
+            />
+          </div>
+        </FormSection>
+      </div>
 
       <div className="screen-actions">
-        <span className="muted">Sonraki adım: kümülatif üst sınırlar ve birim fiyatlar.</span>
+        <span />
         <button className="btn btn-secondary" onClick={() => go('kademeler')}>
-          Fiyat Kademelerine Geç →
+          Fiyat kademelerine geç
         </button>
       </div>
     </div>
