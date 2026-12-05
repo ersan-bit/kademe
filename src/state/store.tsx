@@ -1,8 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { analyze } from '../engine/engine';
-import { emptyDraft, validateDraft, type AnalysisDraft, type ValidationResult } from '../engine/validate';
+import { examplePackaging } from '../engine/examples';
+import { emptyDraft, normalizeDraft, validateDraft, type AnalysisDraft, type ValidationResult } from '../engine/validate';
+import { STORAGE_KEYS, draftDefaults } from './settings';
 
-export type ScreenId = 'analiz' | 'kademeler' | 'sonuclar' | 'adimlar' | 'senaryolar';
+export type ScreenId = 'analiz' | 'kademeler' | 'sonuclar' | 'adimlar' | 'senaryolar' | 'ayarlar' | 'yardim';
+export const SCREEN_IDS: ScreenId[] = ['analiz', 'kademeler', 'sonuclar', 'adimlar', 'senaryolar', 'ayarlar', 'yardim'];
 
 export interface Scenario {
   id: string;
@@ -40,12 +43,41 @@ function save(key: string, value: unknown) {
 }
 
 const initialWork = (): WorkState => ({
-  draft: emptyDraft(),
+  draft: emptyDraft(draftDefaults()),
   calcDraft: null,
   calcAt: null,
   scenarioName: '',
   scenarioId: null,
 });
+
+/** Depodaki çalışma durumunu bugünkü yapıya getirir (eski sürüm kayıtları dahil). */
+function loadWork(): WorkState {
+  const raw = load<Partial<WorkState> | null>(WORK_KEY, null);
+  if (!raw) return initialWork();
+  return {
+    draft: raw.draft ? normalizeDraft(raw.draft) : initialWork().draft,
+    calcDraft: raw.calcDraft ? normalizeDraft(raw.calcDraft) : null,
+    calcAt: typeof raw.calcAt === 'string' ? raw.calcAt : null,
+    scenarioName: typeof raw.scenarioName === 'string' ? raw.scenarioName : '',
+    scenarioId: typeof raw.scenarioId === 'string' ? raw.scenarioId : null,
+  };
+}
+
+/** Depodan veya yedek dosyasından gelen senaryo listesini doğrular. */
+export function sanitizeScenarios(raw: unknown): Scenario[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && typeof x === 'object' && (x as Scenario).draft)
+    .map((x) => {
+      const sc = x as Partial<Scenario>;
+      return {
+        id: typeof sc.id === 'string' && sc.id ? sc.id : uid(),
+        name: typeof sc.name === 'string' && sc.name.trim() ? sc.name : 'Adsız senaryo',
+        savedAt: typeof sc.savedAt === 'string' && !Number.isNaN(Date.parse(sc.savedAt)) ? sc.savedAt : new Date().toISOString(),
+        draft: normalizeDraft(sc.draft),
+      };
+    });
+}
 
 export function analysisOf(draft: AnalysisDraft) {
   const v = validateDraft(draft);
@@ -75,29 +107,46 @@ interface Store {
   scenarios: Scenario[];
   saveScenario: (asNew: boolean) => Scenario | null;
   deleteScenario: (id: string) => void;
+  deleteScenarios: (ids: string[]) => void;
+  /** Yedekten gelen senaryoları ekler ("ekle") veya mevcutların yerine koyar ("degistir"); eklenen sayısını döner */
+  importScenarios: (list: Scenario[], mode: 'ekle' | 'degistir') => { added: number; skipped: number };
+  /** Çalışılan analizi boşaltır (Ayarlar'daki varsayılanlarla) */
+  newAnalysis: () => void;
+  /** Hazır örneği (Sevkiyat Kolisi) yükler ve hesaplar */
+  loadExample: () => void;
+  /** Bütün yerel kayıtları siler ve programı yeniden yükler */
+  resetAll: () => void;
   openScenario: (id: string) => void;
   copyScenario: (id: string) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-const uid = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+export const uid = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [work, setWork] = useState<WorkState>(() => ({ ...initialWork(), ...load<Partial<WorkState>>(WORK_KEY, {}) }));
-  const [scenarios, setScenarios] = useState<Scenario[]>(() => load<Scenario[]>(SCEN_KEY, []));
-  const [screen, setScreen] = useState<ScreenId>(() => (location.hash.slice(1) as ScreenId) || 'analiz');
+  const [work, setWork] = useState<WorkState>(loadWork);
+  const [scenarios, setScenarios] = useState<Scenario[]>(() => sanitizeScenarios(load<unknown>(SCEN_KEY, [])));
+  const [screen, setScreen] = useState<ScreenId>(() => {
+    const h = location.hash.slice(1) as ScreenId;
+    return SCREEN_IDS.includes(h) ? h : 'analiz';
+  });
+  const resetting = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<Store['notice']>(null);
 
-  useEffect(() => save(WORK_KEY, work), [work]);
-  useEffect(() => save(SCEN_KEY, scenarios), [scenarios]);
+  useEffect(() => {
+    if (!resetting.current) save(WORK_KEY, work);
+  }, [work]);
+  useEffect(() => {
+    if (!resetting.current) save(SCEN_KEY, scenarios);
+  }, [scenarios]);
 
   useEffect(() => {
     const onHash = () => {
       const s = location.hash.slice(1) as ScreenId;
-      if (['analiz', 'kademeler', 'sonuclar', 'adimlar', 'senaryolar'].includes(s)) setScreen(s);
+      if (SCREEN_IDS.includes(s)) setScreen(s);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -158,6 +207,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setWork((w) => (w.scenarioId === id ? { ...w, scenarioId: null } : w));
   }, []);
 
+  const deleteScenarios = useCallback((ids: string[]) => {
+    const set = new Set(ids);
+    setScenarios((list) => list.filter((s) => !set.has(s.id)));
+    setWork((w) => (w.scenarioId && set.has(w.scenarioId) ? { ...w, scenarioId: null } : w));
+  }, []);
+
+  const importScenarios = useCallback(
+    (list: Scenario[], mode: 'ekle' | 'degistir') => {
+      if (mode === 'degistir') {
+        setScenarios(list.map(clone));
+        setWork((w) => (w.scenarioId && !list.some((x) => x.id === w.scenarioId) ? { ...w, scenarioId: null } : w));
+        return { added: list.length, skipped: 0 };
+      }
+      const have = new Set(scenarios.map((x) => x.id));
+      const fresh = list.filter((x) => !have.has(x.id));
+      setScenarios((cur) => [...fresh.map(clone), ...cur]);
+      return { added: fresh.length, skipped: list.length - fresh.length };
+    },
+    [scenarios],
+  );
+
+  const newAnalysis = useCallback(() => {
+    setWork({ ...initialWork(), draft: emptyDraft(draftDefaults()) });
+    setShowErrors(false);
+    setNotice({ kind: 'info', text: 'Yeni analiz başlatıldı. Kayıtlı senaryolar korunuyor.' });
+    go('analiz');
+  }, [go]);
+
+  const loadExample = useCallback(() => {
+    const d = examplePackaging();
+    setWork({ draft: d, calcDraft: clone(d), calcAt: new Date().toISOString(), scenarioName: 'Örnek: Sevkiyat Kolisi', scenarioId: null });
+    setShowErrors(false);
+    setNotice({ kind: 'info', text: 'Örnek analiz yüklendi ve hesaplandı.' });
+    go('sonuclar');
+  }, [go]);
+
+  const resetAll = useCallback(() => {
+    resetting.current = true;
+    try {
+      STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* depolama kapalı */
+    }
+    location.hash = '';
+    location.reload();
+  }, []);
+
   const openScenario = useCallback(
     (id: string) => {
       const sc = scenarios.find((s) => s.id === id);
@@ -203,6 +299,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     scenarios,
     saveScenario,
     deleteScenario,
+    deleteScenarios,
+    importScenarios,
+    newAnalysis,
+    loadExample,
+    resetAll,
     openScenario,
     copyScenario,
   };

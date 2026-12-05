@@ -62,8 +62,14 @@ export function fmt(n: number, minDigits = 2, maxDigits = minDigits): string {
   return out.replace('-', '−');
 }
 
-/** Para tutarı: her zaman 2 ondalık */
-export const fmtMoney = (n: number) => fmt(n, 2, 2);
+let moneyDigits = 2;
+/** Para tutarlarının ondalık hanesi (Ayarlar > Rapor bilgileri); varsayılan 2 */
+export function setMoneyDigits(d: number) {
+  moneyDigits = d === 0 ? 0 : 2;
+}
+export const getMoneyDigits = () => moneyDigits;
+/** Para tutarı: ayardaki ondalık hane sayısıyla (varsayılan 2) */
+export const fmtMoney = (n: number) => fmt(n, moneyDigits, moneyDigits);
 /** Birim fiyat: en az 2, en çok 4 ondalık */
 export const fmtPrice = (n: number) => fmt(n, 2, 4);
 /** Genel sayı: gereksiz sıfırlar olmadan en çok 4 ondalık */

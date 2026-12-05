@@ -17,14 +17,13 @@ import type {
   Tier,
   TierAnalysis,
 } from './types';
-import { UNIT_STEP } from './types';
-
 const EPS = 1e-9;
 
 export function stepDecimals(step: number): number {
-  const s = String(step);
+  // 1e-7 gibi üslü yazımlar da doğru sayılsın diye sabit gösterime çevrilir.
+  const s = step.toFixed(10).replace(/0+$/, '');
   const idx = s.indexOf('.');
-  return idx < 0 ? 0 : s.length - idx - 1;
+  return idx < 0 || idx === s.length - 1 ? 0 : s.length - idx - 1;
 }
 
 /** Bir değeri adımın ondalık hassasiyetine sabitler (kayan nokta gürültüsünü temizler). */
@@ -48,7 +47,7 @@ export function ceilToStep(value: number, step: number, decimals: number): numbe
 
 /** Model girdisini hesaba hazır parametrelere çevirir: % → ondalık, aylık h → yıllık. */
 export function buildParams(input: ModelInput): Params {
-  const step = UNIT_STEP[input.unit];
+  const step = input.step;
   const decimals = stepDecimals(step);
   const i = input.iPercent / 100;
   const h = input.hPeriod === 'aylik' ? input.h * 12 : input.h;
@@ -68,6 +67,7 @@ export function buildParams(input: ModelInput): Params {
 
   return {
     unit: input.unit,
+    unitLabel: input.unitLabel,
     currency: input.currency,
     step,
     decimals,

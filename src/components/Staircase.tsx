@@ -1,6 +1,6 @@
 import { fmt } from '../engine/format';
 import type { OptimizationResult } from '../engine/types';
-import { CURRENCY_LABEL, UNIT_LABEL } from '../engine/types';
+import { CURRENCY_LABEL } from '../engine/types';
 
 /**
  * Fiyat kademelerini basamak olarak çizer: yatay eksen sipariş miktarı, basamak
@@ -29,24 +29,31 @@ export function Staircase({ result }: { result: OptimizationResult }) {
 
   const qx = x(best.Q);
   const cur = CURRENCY_LABEL[params.currency];
-  const unit = UNIT_LABEL[params.unit];
+  const unit = params.unitLabel;
   const dec = params.decimals;
   const labelAnchor = qx > W - 90 ? 'end' : qx < 90 ? 'start' : 'middle';
 
   return (
     <figure className="staircase">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Fiyat kademeleri; önerilen miktar ${fmt(best.Q, dec, dec)} ${unit}, ${best.tierJ}. kademede`}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`Fiyat kademeleri; önerilen miktar ${fmt(best.Q, dec, dec)} ${unit}, ${best.tierJ}. kademe aralığına düşer; vurgulu alan siparişin her kademe aralığından alınan kısmıdır`}
+      >
         {tiers.map((t) => {
           const x0 = x(t.lower);
           const x1 = t.upper === null ? m.l + pw : x(t.upper);
           const top = y(t.price);
-          const selected = t.j === best.tierJ;
+          // Artımlı indirimde Q*'a kadar olan bütün aralıklar kullanılır; her birinin Q*'a kadar olan kısmı vurgulanır.
+          const used = best.Q > t.lower;
           const w = Math.max(0, x1 - x0 - 2);
+          const wUsed = used ? Math.max(0, Math.min(x1, qx) - x0 - (t.upper !== null && best.Q >= t.upper ? 2 : 0)) : 0;
           return (
             <g key={t.j}>
-              <rect x={x0} y={top} width={w} height={yBase - top} className={selected ? 'step step-on' : 'step'} />
+              <rect x={x0} y={top} width={w} height={yBase - top} className="step" />
+              {wUsed > 0 && <rect x={x0} y={top} width={wUsed} height={yBase - top} className="step step-on" />}
               {w > 46 && (
-                <text x={x0 + w / 2} y={top - 8} textAnchor="middle" className={selected ? 'step-price on' : 'step-price'}>
+                <text x={x0 + w / 2} y={top - 8} textAnchor="middle" className={used ? 'step-price on' : 'step-price'}>
                   {fmt(t.price, 2, 4)}
                 </text>
               )}
@@ -69,7 +76,8 @@ export function Staircase({ result }: { result: OptimizationResult }) {
         </text>
       </svg>
       <figcaption>
-        Basamak yüksekliği birim fiyatı ({cur}/{unit}), genişliği kademenin miktar aralığını gösterir.
+        Basamak yüksekliği birim fiyatı ({cur}/{unit}), genişliği kademenin miktar aralığını gösterir. Vurgulu alan, önerilen siparişin her kademe aralığından alınan
+        kısmıdır.
       </figcaption>
     </figure>
   );

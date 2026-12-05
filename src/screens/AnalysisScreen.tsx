@@ -1,11 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { FilePlus2 } from 'lucide-react';
 import { tx, txUnit } from '../components/common';
-import { Field, Segmented } from '../components/Field';
+import { CurrencySelect, Field, Segmented, UnitSelect } from '../components/Field';
 import { Tex } from '../components/Tex';
 import { fmt, parseTrNumber } from '../engine/format';
-import type { Currency, Unit } from '../engine/types';
-import { CURRENCY_LABEL, UNIT_LABEL, UNIT_STEP } from '../engine/types';
-import type { AnalysisDraft, FieldKey } from '../engine/validate';
+import { CUSTOM_UNIT_MAX, draftCurrencyLabel, draftStep, draftUnitLabel, type AnalysisDraft, type FieldKey } from '../engine/validate';
 import { useStore } from '../state/store';
 
 function FormSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
@@ -21,9 +20,11 @@ function FormSection({ title, description, children }: { title: string; descript
 }
 
 export function AnalysisScreen() {
-  const { draft, setDraft, validation, showErrors, go } = useStore();
-  const cur = CURRENCY_LABEL[draft.currency];
-  const unit = UNIT_LABEL[draft.unit];
+  const { draft, setDraft, validation, showErrors, go, newAnalysis } = useStore();
+  const [confirmNew, setConfirmNew] = useState(false);
+  const cur = draftCurrencyLabel(draft);
+  const unit = draftUnitLabel(draft);
+  const step = draftStep(draft);
 
   const set = <K extends keyof AnalysisDraft>(k: K, v: AnalysisDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const err = (k: FieldKey) => {
@@ -38,6 +39,30 @@ export function AnalysisScreen() {
 
   return (
     <div className="stack">
+      <div className="new-analysis-bar">
+        {confirmNew ? (
+          <div className="confirm-inline" role="group" aria-label="Yeni analiz onayı">
+            <span>Bu ekrandaki ve fiyat kademelerindeki girdiler temizlenecek. Kayıtlı senaryolar etkilenmez.</span>
+            <button
+              className="btn btn-sm btn-danger"
+              onClick={() => {
+                newAnalysis();
+                setConfirmNew(false);
+              }}
+            >
+              Evet, yeni analiz başlat
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmNew(false)}>
+              Vazgeç
+            </button>
+          </div>
+        ) : (
+          <button className="btn btn-sm btn-secondary" onClick={() => setConfirmNew(true)} title="Girdileri temizleyip Ayarlar’daki varsayılanlarla yeni analiz başlatır">
+            <FilePlus2 size={15} strokeWidth={1.9} aria-hidden="true" />
+            Yeni analiz
+          </button>
+        )}
+      </div>
       <div className="form-sheet">
         <FormSection title="Ürün" description="Analizin hangi hammadde veya parça için yapıldığı. Ad ve kod raporlarda ve senaryo listesinde görünür.">
           <div className="grid-2">
@@ -46,35 +71,49 @@ export function AnalysisScreen() {
           </div>
           <div className="grid-2">
             <div className="field">
-              <span className="field-label">Birim</span>
-              <Segmented<Unit>
-                label="Birim"
-                value={draft.unit}
-                onChange={(v) => set('unit', v)}
-                options={[
-                  { value: 'adet', label: 'Adet' },
-                  { value: 'kg', label: 'Kilogram' },
-                  { value: 'metre', label: 'Metre' },
-                ]}
-              />
+              <label className="field-label" htmlFor="unitSel">
+                Birim
+              </label>
+              <UnitSelect id="unitSel" value={draft.unit} onChange={(v) => set('unit', v)} />
               <p className="field-hint">
-                Sipariş miktarı {fmt(UNIT_STEP[draft.unit], 0, 2)} {unit} adımlarla artar. Kademe sınırları da bu adıma uymalıdır.
+                {step !== null
+                  ? `Sipariş miktarı ${fmt(step, 0, 4)} ${unit} adımlarla artar. Kademe sınırları da bu adıma uymalıdır.`
+                  : 'Özel birimin adını ve sipariş adımını aşağıya yazın.'}
               </p>
             </div>
             <div className="field">
-              <span className="field-label">Para birimi</span>
-              <Segmented<Currency>
-                label="Para birimi"
-                value={draft.currency}
-                onChange={(v) => set('currency', v)}
-                options={[
-                  { value: 'TRY', label: 'Türk lirası' },
-                  { value: 'USD', label: 'ABD doları' },
-                ]}
-              />
+              <label className="field-label" htmlFor="curSel">
+                Para birimi
+              </label>
+              <CurrencySelect id="curSel" value={draft.currency} onChange={(v) => set('currency', v)} />
               <p className="field-hint">Bütün maliyet ve fiyatlar bu para biriminde girilir.</p>
             </div>
           </div>
+          {draft.unit === 'ozel' && (
+            <div className="grid-2">
+              <Field
+                id="customUnitLabel"
+                label="Özel birimin adı"
+                numeric={false}
+                value={draft.customUnitLabel}
+                onChange={(v) => set('customUnitLabel', v.slice(0, CUSTOM_UNIT_MAX))}
+                error={err('customUnitLabel')}
+                placeholder="Örneğin bidon"
+                hint={`Raporlarda ve tablolarda bu ad kullanılır (en çok ${CUSTOM_UNIT_MAX} karakter).`}
+              />
+              <Field
+                id="customUnitStep"
+                label="Sipariş adımı"
+                symbol="\Delta Q"
+                unit={draft.customUnitLabel.trim() || 'birim'}
+                value={draft.customUnitStep}
+                onChange={(v) => set('customUnitStep', v)}
+                error={err('customUnitStep')}
+                placeholder="1"
+                hint="Siparişin en küçük artışı: tam sayılı birimler için 1, yarım birim alınabiliyorsa 0,5 gibi."
+              />
+            </div>
+          )}
         </FormSection>
 
         <FormSection

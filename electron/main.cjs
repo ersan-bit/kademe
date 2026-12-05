@@ -49,6 +49,35 @@ ipcMain.handle('save-pdf', async (_e, fileName) => {
   }
 });
 
+// Excel raporu (.xlsx) ve yedek (.json) dosyalarını kaydeder. Excel raporu kaydedilince açılır.
+const FILE_KINDS = {
+  xlsx: { name: 'Excel çalışma kitabı', ext: 'xlsx', title: 'Raporu Excel olarak kaydet', open: true },
+  json: { name: 'KADEME yedek dosyası', ext: 'json', title: 'Yedek dosyasını kaydet', open: false },
+};
+ipcMain.handle('save-file', async (_e, req) => {
+  if (!win) return { ok: false };
+  const kind = FILE_KINDS[req && req.kind === 'json' ? 'json' : 'xlsx'];
+  const base = path.basename(String((req && req.fileName) || 'KADEME')).replace(/[\\/:*?"<>|]+/g, '-') || 'KADEME';
+  const data = req && req.data;
+  if (!(data instanceof Uint8Array)) return { ok: false, error: 'Dosya içeriği alınamadı.' };
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: kind.title,
+    defaultPath: path.join(app.getPath('documents'), base.endsWith(`.${kind.ext}`) ? base : `${base}.${kind.ext}`),
+    filters: [{ name: kind.name, extensions: [kind.ext] }],
+  });
+  if (canceled || !filePath) return { ok: false };
+  try {
+    await fs.writeFile(filePath, Buffer.from(data));
+    if (kind.open) shell.openPath(filePath);
+    return { ok: true, path: filePath };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
+const run = (js) => win && win.webContents.executeJavaScript(js).catch(() => {});
+const goTo = (screen) => run(`window.kademeGo && window.kademeGo('${screen}')`);
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1400,
@@ -95,7 +124,14 @@ menu = Menu.buildFromTemplate([
         accelerator: 'CmdOrCtrl+S',
         click: () => win && win.webContents.executeJavaScript('window.kademeExportPdf && window.kademeExportPdf()').catch(() => {}),
       },
+      {
+        label: 'Raporu Excel olarak kaydet…',
+        accelerator: 'CmdOrCtrl+E',
+        click: () => run('window.kademeExportExcel && window.kademeExportExcel()'),
+      },
       { label: 'Raporu yazdır…', accelerator: 'CmdOrCtrl+P', click: () => win && win.webContents.print({}) },
+      { type: 'separator' },
+      { label: 'Ayarlar…', accelerator: 'CmdOrCtrl+,', click: () => goTo('ayarlar') },
       { type: 'separator' },
       { role: 'quit', label: 'Çıkış' },
     ],
@@ -125,6 +161,25 @@ menu = Menu.buildFromTemplate([
       { role: 'zoomOut', label: 'Uzaklaştır' },
       { type: 'separator' },
       { role: 'togglefullscreen', label: 'Tam ekran' },
+    ],
+  },
+  {
+    label: 'Yardım',
+    submenu: [
+      { label: 'Kullanım kılavuzu', accelerator: 'F1', click: () => goTo('yardim') },
+      { type: 'separator' },
+      {
+        label: 'KADEME hakkında',
+        click: () =>
+          win &&
+          dialog.showMessageBox(win, {
+            type: 'info',
+            title: 'KADEME hakkında',
+            message: `KADEME ${app.getVersion()}`,
+            detail: 'Kademeli (artımlı) fiyat indirimi altında ekonomik sipariş miktarı analizi.\nBütün hesaplar bu bilgisayarda yapılır; program internete bağlanmaz.',
+            buttons: ['Tamam'],
+          }),
+      },
     ],
   },
 ]);

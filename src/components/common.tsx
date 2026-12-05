@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { CostBreakdown, Params, Tier } from '../engine/types';
-import { CURRENCY_LABEL, UNIT_LABEL } from '../engine/types';
-import { fmt } from '../engine/format';
+import { CURRENCY_LABEL } from '../engine/types';
+import { allocation } from '../engine/engine';
+import { fmt, fmtPrice, getMoneyDigits } from '../engine/format';
 import type { AnalysisDraft } from '../engine/validate';
 
 /** KADEME logosu: azalan fiyat basamakları, seçilen kademe vurgulu */
@@ -17,7 +18,7 @@ export function Logo({ size = 30 }: { size?: number }) {
 }
 
 export const cur = (p: { currency: Params['currency'] }) => CURRENCY_LABEL[p.currency];
-export const unitL = (p: { unit: Params['unit'] }) => UNIT_LABEL[p.unit];
+export const unitL = (p: { unitLabel: string }) => p.unitLabel;
 
 /** Q miktarını birimin adım hassasiyetinde biçimlendirir */
 export const fmtQ = (p: Params, q: number) => fmt(q, p.decimals, p.decimals);
@@ -33,11 +34,21 @@ export function rangeText(p: Params | { decimals: number }, t: Tier): string {
 
 export const tx = (n: number, min = 0, max = min) => fmt(n, min, max).replace(/−/g, '-').replace(/,/g, '{,}');
 export const txQ = (p: Params, q: number) => tx(q, p.decimals, p.decimals);
-export const txMoney = (n: number) => tx(n, 2, 2);
+export const txMoney = (n: number) => tx(n, getMoneyDigits(), getMoneyDigits());
 export const txPrice = (n: number) => tx(n, 2, 4);
 export const txNum = (n: number, max = 4) => tx(n, 0, max);
 /** Metin birimini matematik içinde yazar: \,\text{TL/adet} */
-export const txUnit = (s: string) => `\\,\\text{${s}}`;
+export const txUnit = (s: string) => `\\,\\text{${texText(s)}}`;
+
+/** \text{} içinde özel anlamı olan karakterleri kaçırır (kullanıcının yazdığı birim adları için). */
+export function texText(s: string): string {
+  return s.replace(/[\\{}$&#^_%~]/g, (ch) => {
+    if (ch === '\\') return '\\textbackslash{}';
+    if (ch === '^') return '\\textasciicircum{}';
+    if (ch === '~') return '\\textasciitilde{}';
+    return `\\${ch}`;
+  });
+}
 
 /** Nⱼ₋₁ < Q ≤ Nⱼ aralığı */
 export function texRange(p: Params, t: Tier): string {
@@ -86,6 +97,25 @@ export function texCostSubst(p: Params, c: CostBreakdown, key: keyof CostBreakdo
     default:
       return '';
   }
+}
+
+/**
+ * Artımlı indirimde Q miktarının fiyatlandırılması: miktar tek bir kademenin fiyatıyla
+ * değil, her parçası kendi kademe aralığının fiyatıyla ödenir.
+ */
+export function AllocationList({ params, Q }: { params: Params; Q: number }) {
+  const rows = allocation(params, Q).filter((r) => r.qty > 0);
+  const u = unitL(params);
+  const c = cur(params);
+  return (
+    <span className="alloc-list">
+      {rows.map((r) => (
+        <span key={r.tier.j} className="alloc-item">
+          <span className="alloc-j">{r.tier.j}. aralık:</span> {fmtQ(params, r.qty)} {u} × {fmtPrice(r.tier.price)} {c}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 export function draftTitle(d: AnalysisDraft): string {

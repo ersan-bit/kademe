@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { parseTrNumber, toInputString } from '../engine/format';
+import { fmt, parseTrNumber, toInputString } from '../engine/format';
+import { CURRENCIES, UNIT_GROUPS, UNITS, type Currency, type Unit } from '../engine/types';
 import { Tex } from './Tex';
 
 interface Props {
@@ -66,6 +67,38 @@ export function Field({ id, symbol, label, unit, hint, value, onChange, error, n
         )}
       </div>
     </div>
+  );
+}
+
+/** Gruplanmış birim listesi; en sonda kullanıcının kendi birimini yazdığı "Diğer" seçeneği */
+export function UnitSelect({ id, value, onChange }: { id: string; value: Unit; onChange: (v: Unit) => void }) {
+  return (
+    <select id={id} className="select-wide" value={value} onChange={(e) => onChange(e.target.value as Unit)}>
+      {UNIT_GROUPS.map((g) => (
+        <optgroup key={g} label={g}>
+          {UNITS.filter((u) => u.group === g).map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name} (adım {fmt(u.step, 0, 4)})
+            </option>
+          ))}
+        </optgroup>
+      ))}
+      <optgroup label="Diğer">
+        <option value="ozel">Diğer: kendi biriminizi yazın</option>
+      </optgroup>
+    </select>
+  );
+}
+
+export function CurrencySelect({ id, value, onChange }: { id: string; value: Currency; onChange: (v: Currency) => void }) {
+  return (
+    <select id={id} className="select-wide" value={value} onChange={(e) => onChange(e.target.value as Currency)}>
+      {CURRENCIES.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name} ({c.label})
+        </option>
+      ))}
+    </select>
   );
 }
 

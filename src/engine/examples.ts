@@ -7,6 +7,8 @@ export function examplePackaging(): AnalysisDraft {
     productName: 'Sevkiyat Kolisi',
     productCode: 'AMB-001',
     unit: 'adet',
+    customUnitLabel: '',
+    customUnitStep: '1',
     currency: 'TRY',
     D: '8.000',
     A1: '400',

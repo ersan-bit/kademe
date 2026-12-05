@@ -12,8 +12,11 @@ declare global {
     kademeDesktop?: {
       themeChanged: (t: Theme) => void;
       savePdf?: (fileName: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
+      saveFile?: (req: { fileName: string; data: Uint8Array; kind: 'xlsx' | 'json' }) => Promise<{ ok: boolean; path?: string; error?: string }>;
     };
     kademeExportPdf?: () => void;
+    kademeExportExcel?: () => void;
+    kademeGo?: (screen: string) => void;
   }
 }
 

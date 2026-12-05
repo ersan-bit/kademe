@@ -1,11 +1,27 @@
+import { allocation } from '../engine/engine';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
 import type { Analysis } from '../state/store';
 import { cur as curOf, fmtQ, rangeText, unitL } from './common';
 
-function rangeWords(decimals: number, lower: number, upper: number | null, unit: string): string {
-  if (upper === null) return `${fmt(lower, 0, decimals)} ${unit} üzeri`;
-  if (lower === 0) return `ilk ${fmt(upper, 0, decimals)} ${unit}`;
-  return `${fmt(lower, 0, decimals)} – ${fmt(upper, 0, decimals)} ${unit} arası`;
+/**
+ * Artımlı indirimde önerilen miktarın fiyatlandırılmasını cümleyle anlatır:
+ * "ilk 500 adet için birim fiyat 50,00 TL, sonraki 500 adet için 47,00 TL, kalan 2.000 adet için 44,00 TL".
+ */
+function pricingWords(analysis: Analysis, Q: number): string {
+  const { params } = analysis;
+  const unit = unitL(params);
+  const cur = curOf(params);
+  const parts = allocation(params, Q).filter((r) => r.qty > 0);
+  if (parts.length === 1) return `bütün miktar 1. kademe aralığındadır ve birim fiyat ${fmtPrice(parts[0].tier.price)} ${cur} uygulanır`;
+  return (
+    parts
+      .map((r, n) => {
+        const lead = n === 0 ? 'ilk' : n === parts.length - 1 ? 'kalan' : 'sonraki';
+        const price = n === 0 ? `birim fiyat ${fmtPrice(r.tier.price)} ${cur}` : `${fmtPrice(r.tier.price)} ${cur}`;
+        return `${lead} ${fmtQ(params, r.qty)} ${unit} için ${price}`;
+      })
+      .join(', ') + ' uygulanır'
+  );
 }
 
 /** Karar: önerinin ne olduğunu ve nedenini sade bir dille, maddeler halinde anlatır. */
@@ -26,8 +42,9 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
   return (
     <div className={`decision ${compact ? 'compact' : ''}`}>
       <p className="decision-lead">
-        Her siparişte <strong>{fmtQ(params, best.Q)} {unit}</strong> alın. Bu miktar {t.j}. fiyat kademesine düşer ({rangeWords(params.decimals, t.lower, t.upper, unit)}, birim fiyat{' '}
-        {fmtPrice(t.price)} {cur}) ve yıllık toplam maliyeti en düşük olan seçenektir.
+        Her siparişte <strong>{fmtQ(params, best.Q)} {unit}</strong> alın. Bu miktar {t.j}. kademe aralığına düşer; kademeli (artımlı) indirimde miktarın her parçası kendi
+        aralığının fiyatıyla ödenir: {pricingWords(analysis, best.Q)}. Siparişin ortalama birim maliyeti {fmt(c.avgUnitCost, 2, 4)} {cur}/{unit} olur ve bu miktar yıllık
+        toplam maliyeti en düşük olan seçenektir.
       </p>
 
       <div className="decision-grid">
@@ -43,7 +60,7 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
             </li>
             {runner && (
               <li>
-                En yakın seçenek {fmtQ(params, runner.Q)} {unit} ({runner.tierJ}. kademe). Bu miktar yılda {fmtMoney(runner.cost.total - c.total)} {cur} daha pahalıya geliyor.
+                En yakın seçenek {fmtQ(params, runner.Q)} {unit} ({runner.tierJ}. kademe aralığında). Bu miktar yılda {fmtMoney(runner.cost.total - c.total)} {cur} daha pahalıya geliyor.
               </li>
             )}
             {comparison.savings >= 0.005 ? (
@@ -96,7 +113,7 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
 
       {!compact && (
         <>
-          <h3>Her kademenin en iyi seçeneği</h3>
+          <h3>Her kademe aralığındaki en iyi sipariş miktarı</h3>
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -104,7 +121,7 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
                   <th className="c">Kademe</th>
                   <th>Aralık ({unit})</th>
                   <th className="r">
-                    Birim fiyat ({cur}/{unit})
+                    Aralığın birim fiyatı ({cur}/{unit})
                   </th>
                   <th className="r">En iyi sipariş miktarı</th>
                   <th className="r">Yıllık toplam maliyet ({cur})</th>

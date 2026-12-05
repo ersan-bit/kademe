@@ -1,12 +1,14 @@
+import { FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { CostCharts } from '../components/Charts';
-import { COST_ITEMS, K_FORMULA, Section, cur as curOf, fmtQ, unitL } from '../components/common';
+import { AllocationList, COST_ITEMS, K_FORMULA, Section, cur as curOf, fmtQ, unitL } from '../components/common';
 import { Decision } from '../components/Decision';
 import { Staircase } from '../components/Staircase';
 import { Tex } from '../components/Tex';
-import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
+import { fmt, fmtMoney, fmtPct } from '../engine/format';
+import { useState } from 'react';
 import type { CostBreakdown } from '../engine/types';
 import { useStore } from '../state/store';
-import { exportReport } from '../state/report';
+import { exportExcel, exportReport } from '../state/report';
 
 export function EmptyState() {
   const { go, calculate } = useStore();
@@ -33,6 +35,7 @@ export function StaleBanner() {
     <div className="stale-banner no-print" role="status">
       <p>Girdiler son hesaplamadan sonra değişti. Aşağıdaki sonuçlar önceki girdilere ait.</p>
       <button className="btn btn-on-dark btn-sm" onClick={() => calculate()}>
+        <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
         Yeniden hesapla
       </button>
     </div>
@@ -75,9 +78,11 @@ export function ResultsScreen() {
               </dd>
             </div>
             <div>
-              <dt>Seçilen kademe</dt>
+              <dt>
+                Siparişin fiyatlandırılması ({t.j}. kademe aralığına kadar)
+              </dt>
               <dd>
-                {t.j}. kademe, {fmtPrice(t.price)} {cur}/{unit}
+                <AllocationList params={params} Q={best.Q} />
               </dd>
             </div>
             <div>
@@ -179,15 +184,6 @@ export function CostTable({ cost, cur }: { cost: CostBreakdown; cur: string }) {
   );
 }
 
-export function PrintIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M4 6V1.5h8V6M4 12H2.5A1 1 0 0 1 1.5 11V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <rect x="4" y="9.5" width="8" height="5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
-  );
-}
-
 /** Bütün ekranları kapsayan raporu PDF olarak verir. */
 export function ReportButton({ small = false }: { small?: boolean }) {
   const { analysis, calcDraft, setNotice } = useStore();
@@ -202,8 +198,37 @@ export function ReportButton({ small = false }: { small?: boolean }) {
       onClick={run}
       disabled={!analysis}
       title={analysis ? 'Bütün ekranları kapsayan raporu PDF olarak kaydeder' : 'Rapor için önce Hesapla’ya basın'}
+      aria-label="Raporu PDF olarak al"
     >
-      <PrintIcon /> Raporu PDF olarak al
+      <FileText size={16} strokeWidth={1.8} aria-hidden="true" />
+      <span className="btn-label">PDF rapor</span>
+    </button>
+  );
+}
+
+/** Canlı formüllü Excel çalışma kitabını kaydeder (PDF'ten farklı içerik). */
+export function ExcelButton({ small = false }: { small?: boolean }) {
+  const { analysis, calcDraft, scenarios, setNotice } = useStore();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (!analysis || !calcDraft) return;
+    setBusy(true);
+    const r = await exportExcel(analysis, calcDraft, scenarios);
+    setBusy(false);
+    if (r.ok && r.path) setNotice({ kind: 'ok', text: `Excel raporu kaydedildi: ${r.path}` });
+    else if (r.ok) setNotice({ kind: 'ok', text: 'Excel raporu indirildi.' });
+    else if (r.error) setNotice({ kind: 'error', text: `Excel raporu kaydedilemedi: ${r.error}` });
+  };
+  return (
+    <button
+      className={`btn btn-secondary ${small ? 'btn-sm' : ''}`}
+      onClick={run}
+      disabled={!analysis || busy}
+      title={analysis ? 'Girdileri değiştirince yeniden hesaplanan, canlı formüllü Excel çalışma kitabı' : 'Rapor için önce Hesapla’ya basın'}
+      aria-label="Raporu Excel olarak al"
+    >
+      <FileSpreadsheet size={16} strokeWidth={1.8} aria-hidden="true" />
+      <span className="btn-label">{busy ? 'Hazırlanıyor…' : 'Excel rapor'}</span>
     </button>
   );
 }

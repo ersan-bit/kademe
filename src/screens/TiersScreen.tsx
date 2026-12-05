@@ -1,18 +1,18 @@
 import { useMemo, useRef, useState } from 'react';
-import { Section, tx, txMoney } from '../components/common';
+import { Plus, X } from 'lucide-react';
+import { Section, tx, txMoney, txUnit } from '../components/common';
 import { Tex } from '../components/Tex';
-import { allocation, buildParams, costAt, isOnStep, purchaseValue } from '../engine/engine';
+import { allocation, buildParams, costAt, isOnStep, purchaseValue, stepDecimals } from '../engine/engine';
 import { fmt, fmtMoney, fmtPrice, parseTrNumber, toInputString } from '../engine/format';
-import { CURRENCY_LABEL, UNIT_LABEL, UNIT_STEP } from '../engine/types';
-import { newTierId, type TierDraft } from '../engine/validate';
+import { draftCurrencyLabel, draftStep, draftUnitLabel, newTierId, type TierDraft } from '../engine/validate';
 import { useStore } from '../state/store';
 
 export function TiersScreen() {
   const { draft, setDraft, validation, showErrors, calculate, go } = useStore();
-  const cur = CURRENCY_LABEL[draft.currency];
-  const unit = UNIT_LABEL[draft.unit];
-  const step = UNIT_STEP[draft.unit];
-  const dec = step < 1 ? 2 : 0;
+  const cur = draftCurrencyLabel(draft);
+  const unit = draftUnitLabel(draft);
+  const step = draftStep(draft) ?? 1;
+  const dec = stepDecimals(step);
 
   const updateTier = (idx: number, patch: Partial<TierDraft>) =>
     setDraft((d) => ({ ...d, tiers: d.tiers.map((t, k) => (k === idx ? { ...t, ...patch } : t)) }));
@@ -88,6 +88,7 @@ export function TiersScreen() {
         }
         actions={
           <button className="btn btn-secondary btn-sm" onClick={addTier}>
+            <Plus size={15} strokeWidth={2} aria-hidden="true" />
             Kademe ekle
           </button>
         }
@@ -186,9 +187,7 @@ export function TiersScreen() {
                         title={draft.tiers.length === 1 ? 'En az bir kademe olmalı' : 'Kademeyi kaldır'}
                         aria-label={`${idx + 1}. kademeyi kaldır`}
                       >
-                        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                          <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                        </svg>
+                        <X size={15} strokeWidth={1.9} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
@@ -200,7 +199,7 @@ export function TiersScreen() {
         {/* Kurallar ve hatalar aynı alanı paylaşır; satırlar yazarken büyüyüp küçülmez. */}
         <div className="field-msg table-note">
           <p className="field-hint" aria-hidden={tierMessages.length > 0} style={tierMessages.length ? { visibility: 'hidden' } : undefined}>
-            Sınırlar {fmt(step, 0, 2)} {unit} adımına uymalı ve her kademede büyümelidir. Fiyat bir sonraki kademede yükselemez. Tek fiyatlı bir teklif için yalnızca bir “Üst
+            Sınırlar {fmt(step, 0, 4)} {unit} adımına uymalı ve her kademede büyümelidir. Fiyat bir sonraki kademede yükselemez. Tek fiyatlı bir teklif için yalnızca bir “Üst
             sınır yok” kademesi bırakın.
           </p>
           {tierMessages.length > 0 && (
@@ -235,10 +234,10 @@ export function TiersScreen() {
 function OrderPreview() {
   const { draft, validation } = useStore();
   const [qRaw, setQRaw] = useState('');
-  const cur = CURRENCY_LABEL[draft.currency];
-  const unit = UNIT_LABEL[draft.unit];
-  const step = UNIT_STEP[draft.unit];
-  const dec = step < 1 ? 2 : 0;
+  const cur = draftCurrencyLabel(draft);
+  const unit = draftUnitLabel(draft);
+  const step = draftStep(draft) ?? 1;
+  const dec = stepDecimals(step);
 
   const valid = validation.ok && validation.input ? buildParams(validation.input) : null;
   // Kademelerde geçici bir hata olduğunda tablo kaybolmasın: son geçerli kademeler soluk gösterilir.
@@ -250,7 +249,7 @@ function OrderPreview() {
   if (qRaw.trim() !== '') {
     if (q === null || Number.isNaN(q)) qErr = 'Geçerli bir miktar girin.';
     else if (!(q > 0)) qErr = 'Miktar sıfırdan büyük olmalı.';
-    else if (!isOnStep(q, step)) qErr = `Miktar ${fmt(step, 0, 2)} ${unit} adımına uymalı.`;
+    else if (!isOnStep(q, step)) qErr = `Miktar ${fmt(step, 0, 4)} ${unit} adımına uymalı.`;
   }
   const ready = valid && q !== null && !Number.isNaN(q) && !qErr && qRaw.trim() !== '';
   const rows = ready ? allocation(valid, q) : [];
@@ -326,10 +325,10 @@ function OrderPreview() {
           <div className="preview-summary">
             {ready && K ? (
               <>
-                <Tex math={`V(${tx(q as number, 0, dec)}) = ${txMoney(V)}\\,\\text{${cur}}`} />
-                <Tex math={`\\bar{c} = \\tfrac{V(Q)}{Q} = ${tx(V / (q as number), 2, 4)}\\,\\text{${cur}/${unit}}`} />
-                <Tex math={`K(${tx(q as number, 0, dec)}) = ${txMoney(K.total)}\\,\\text{${cur}/yıl}`} />
-                <span className="muted">Bu miktar {K.tierJ}. kademeye düşer.</span>
+                <Tex math={`V(${tx(q as number, 0, dec)}) = ${txMoney(V)}${txUnit(cur)}`} />
+                <Tex math={`\\bar{c} = \\tfrac{V(Q)}{Q} = ${tx(V / (q as number), 2, 4)}${txUnit(`${cur}/${unit}`)}`} />
+                <Tex math={`K(${tx(q as number, 0, dec)}) = ${txMoney(K.total)}${txUnit(`${cur}/yıl`)}`} />
+                <span className="muted">Bu miktar {K.tierJ}. kademe aralığına düşer; her parçası kendi aralığının fiyatıyla ödenir.</span>
               </>
             ) : (
               <span className="muted">Bir miktar yazdığınızda siparişin tutarı, ortalama birim maliyeti ve yıllık toplam maliyeti burada görünür.</span>

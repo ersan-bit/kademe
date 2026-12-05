@@ -1,22 +1,40 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Calculator,
+  ChartNoAxesColumnDecreasing,
+  ClipboardPen,
+  Layers,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings as SettingsIcon,
+  Sigma,
+  Target,
+  type LucideIcon,
+} from 'lucide-react';
 import { Logo } from './components/common';
 import { useStore, type ScreenId } from './state/store';
-import { setTheme, useTheme } from './state/theme';
+import { initialSidebarCollapsed, rememberSidebar, useSettings } from './state/settings';
 import { AnalysisScreen } from './screens/AnalysisScreen';
 import { TiersScreen } from './screens/TiersScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
 import { StepsScreen } from './screens/StepsScreen';
 import { ScenariosScreen } from './screens/ScenariosScreen';
-import { ReportButton } from './screens/ResultsScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { HelpScreen } from './screens/HelpScreen';
+import { ExcelButton, ReportButton } from './screens/ResultsScreen';
 import { PrintReport } from './components/PrintReport';
-import { exportReport } from './state/report';
+import { exportExcel, exportReport } from './state/report';
 
-const NAV: { id: ScreenId; label: string; hint: string }[] = [
-  { id: 'analiz', label: 'Analiz oluştur', hint: 'Ürün, talep ve maliyetler' },
-  { id: 'kademeler', label: 'Fiyat kademeleri', hint: 'Sınırlar ve birim fiyatlar' },
-  { id: 'sonuclar', label: 'Sonuçlar', hint: 'Öneri, maliyet ve grafikler' },
-  { id: 'adimlar', label: 'Hesap adımları', hint: 'Adaylar ve formüller' },
-  { id: 'senaryolar', label: 'Senaryolar', hint: 'Kaydet ve karşılaştır' },
+const NAV: { id: ScreenId; label: string; hint: string; icon: LucideIcon }[] = [
+  { id: 'analiz', label: 'Analiz oluştur', hint: 'Ürün, talep ve maliyetler', icon: ClipboardPen },
+  { id: 'kademeler', label: 'Fiyat kademeleri', hint: 'Sınırlar ve birim fiyatlar', icon: ChartNoAxesColumnDecreasing },
+  { id: 'sonuclar', label: 'Sonuçlar', hint: 'Öneri, maliyet ve grafikler', icon: Target },
+  { id: 'adimlar', label: 'Hesap adımları', hint: 'Adaylar ve formüller', icon: Sigma },
+  { id: 'senaryolar', label: 'Senaryolar', hint: 'Kaydet ve karşılaştır', icon: Layers },
+];
+
+const NAV_BOTTOM: { id: ScreenId; label: string; hint: string; icon: LucideIcon }[] = [
+  { id: 'ayarlar', label: 'Ayarlar', hint: 'Görünüm ve veri yönetimi', icon: SettingsIcon },
 ];
 
 const TITLES: Record<ScreenId, string> = {
@@ -25,11 +43,22 @@ const TITLES: Record<ScreenId, string> = {
   sonuclar: 'Sonuçlar',
   adimlar: 'Hesap adımları',
   senaryolar: 'Senaryolar',
+  ayarlar: 'Ayarlar',
+  yardim: 'Yardım',
 };
 
 export default function App() {
   const s = useStore();
+  useSettings(); // ayar değişince (ör. tutar ondalığı) bütün ekran yeniden çizilir
   const { screen, go, notice, setNotice } = s;
+  const [collapsed, setCollapsed] = useState(initialSidebarCollapsed);
+
+  const toggleSidebar = useCallback(() => {
+    setCollapsed((c) => {
+      rememberSidebar(!c);
+      return !c;
+    });
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -37,7 +66,19 @@ export default function App() {
     return () => clearTimeout(t);
   }, [notice, setNotice]);
 
-  // Masaüstü menüsündeki "Raporu PDF olarak kaydet" komutu buraya bağlanır.
+  // Ctrl+B: yan menüyü aç/kapat
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleSidebar]);
+
+  // Masaüstü menüsündeki komutlar buraya bağlanır.
   useEffect(() => {
     window.kademeExportPdf = () => {
       if (!s.analysis) {
@@ -49,7 +90,21 @@ export default function App() {
         else if (r.error) setNotice({ kind: 'error', text: `Rapor kaydedilemedi: ${r.error}` });
       });
     };
-  }, [s.analysis, s.calcDraft, setNotice]);
+    window.kademeExportExcel = () => {
+      if (!s.analysis || !s.calcDraft) {
+        setNotice({ kind: 'error', text: 'Excel raporu için önce Hesapla’ya basın.' });
+        return;
+      }
+      exportExcel(s.analysis, s.calcDraft, s.scenarios).then((r) => {
+        if (r.ok && r.path) setNotice({ kind: 'ok', text: `Excel raporu kaydedildi: ${r.path}` });
+        else if (r.ok) setNotice({ kind: 'ok', text: 'Excel raporu indirildi.' });
+        else if (r.error) setNotice({ kind: 'error', text: `Excel raporu kaydedilemedi: ${r.error}` });
+      });
+    };
+    window.kademeGo = (id: string) => {
+      if ((['ayarlar', 'yardim'] as string[]).includes(id)) go(id as ScreenId);
+    };
+  }, [s.analysis, s.calcDraft, s.scenarios, setNotice, go]);
 
   const needsAttention = (id: ScreenId): boolean => {
     if (id === 'analiz') return s.showErrors && Object.keys(s.validation.fieldErrors).length > 0;
@@ -59,41 +114,59 @@ export default function App() {
   };
 
   const resultScreen = screen === 'sonuclar' || screen === 'adimlar' || screen === 'senaryolar';
+  const utilityScreen = screen === 'ayarlar' || screen === 'yardim';
   const calcIsPrimary = !s.analysis || s.stale || !resultScreen;
 
+  const navButton = (n: (typeof NAV)[number]) => {
+    const Icon = n.icon;
+    const on = screen === n.id;
+    return (
+      <li key={n.id}>
+        <button
+          className={`nav-item ${on ? 'active' : ''}`}
+          onClick={() => go(n.id)}
+          aria-current={on ? 'page' : undefined}
+          title={collapsed ? `${n.label}: ${n.hint}` : undefined}
+          aria-label={collapsed ? n.label : undefined}
+        >
+          <span className="nav-icon">
+            <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <span className="nav-text">
+            <span className="nav-label">{n.label}</span>
+            <span className="nav-hint">{n.hint}</span>
+          </span>
+          {needsAttention(n.id) && <span className="nav-flag" title="Dikkat gerektiriyor" aria-label="Dikkat gerektiriyor" />}
+        </button>
+      </li>
+    );
+  };
+
   return (
-    <div className="app">
-      <aside className="sidebar no-print">
+    <div className={`app ${collapsed ? 'sidebar-collapsed' : ''}`}>
+      <aside className="sidebar no-print" aria-label="Yan menü">
         <div className="brand">
           <Logo />
           <div className="brand-text">
             <span className="brand-name">KADEME</span>
             <span className="brand-sub">Kademeli indirim analizi</span>
           </div>
+          <button
+            className="sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Yan menüyü aç' : 'Yan menüyü kapat'}
+            title={`${collapsed ? 'Yan menüyü aç' : 'Yan menüyü kapat'} (Ctrl+B)`}
+          >
+            {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.8} aria-hidden="true" /> : <PanelLeftClose size={18} strokeWidth={1.8} aria-hidden="true" />}
+          </button>
         </div>
         <nav className="nav" aria-label="Ekranlar">
-          <ol>
-            {NAV.map((n, idx) => (
-              <li key={n.id}>
-                <button className={`nav-item ${screen === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={screen === n.id ? 'page' : undefined}>
-                  <span className="nav-num">{idx + 1}</span>
-                  <span className="nav-text">
-                    <span className="nav-label">{n.label}</span>
-                    <span className="nav-hint">{n.hint}</span>
-                  </span>
-                  {needsAttention(n.id) && <span className="nav-flag" title="Dikkat gerektiriyor" aria-label="Dikkat gerektiriyor" />}
-                </button>
-              </li>
-            ))}
-          </ol>
+          <ol>{NAV.map(navButton)}</ol>
         </nav>
-        <div className="sidebar-foot">
-          <div className="foot-product">{s.draft.productName || 'Adsız ürün'}</div>
-          {s.draft.productCode && <div className="foot-code">{s.draft.productCode}</div>}
-          {s.scenarioId && s.scenarioName && <div className="foot-scn">Senaryo: {s.scenarioName}</div>}
-          <p className="foot-note">Kayıtlar bu bilgisayarda tutulur.</p>
-          <ThemeSwitch />
-        </div>
+        <nav className="nav nav-bottom" aria-label="Ayarlar">
+          <ul>{NAV_BOTTOM.map(navButton)}</ul>
+        </nav>
       </aside>
 
       <div className={`main screen-${screen}`}>
@@ -102,17 +175,21 @@ export default function App() {
             <h1>{TITLES[screen]}</h1>
           </div>
           <div className="topbar-right">
-            {s.stale && <span className="stale-note">Girdiler değişti</span>}
-            {!s.analysis && !s.stale && <span className="quiet-note">Henüz hesaplanmadı</span>}
+            {!utilityScreen && s.stale && <span className="stale-note">Girdiler değişti</span>}
+            {!utilityScreen && !s.analysis && !s.stale && <span className="quiet-note">Henüz hesaplanmadı</span>}
             <ReportButton />
-            <button
-              className={`btn ${calcIsPrimary ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => {
-                if (s.calculate() && (screen === 'analiz' || screen === 'kademeler')) go('sonuclar');
-              }}
-            >
-              Hesapla
-            </button>
+            <ExcelButton />
+            {!utilityScreen && (
+              <button
+                className={`btn ${calcIsPrimary ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => {
+                  if (s.calculate() && (screen === 'analiz' || screen === 'kademeler')) go('sonuclar');
+                }}
+              >
+                <Calculator size={16} strokeWidth={1.9} aria-hidden="true" />
+                Hesapla
+              </button>
+            )}
           </div>
         </header>
 
@@ -128,25 +205,10 @@ export default function App() {
           {screen === 'sonuclar' && <ResultsScreen />}
           {screen === 'adimlar' && <StepsScreen />}
           {screen === 'senaryolar' && <ScenariosScreen />}
+          {screen === 'ayarlar' && <SettingsScreen />}
+          {screen === 'yardim' && <HelpScreen />}
         </main>
         <PrintReport />
-      </div>
-    </div>
-  );
-}
-
-function ThemeSwitch() {
-  const theme = useTheme();
-  return (
-    <div className="theme-switch" role="group" aria-label="Görünüm">
-      <span>Görünüm</span>
-      <div className="segmented">
-        <button className={theme === 'light' ? 'on' : ''} aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>
-          Açık
-        </button>
-        <button className={theme === 'dark' ? 'on' : ''} aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>
-          Koyu
-        </button>
       </div>
     </div>
   );

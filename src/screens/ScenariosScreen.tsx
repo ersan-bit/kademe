@@ -1,22 +1,65 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { CircleAlert, CircleCheck, Copy, FolderOpen, Lightbulb, Save, Scale, Trash2 } from 'lucide-react';
 import { Section, draftTitle } from '../components/common';
 import { Tex } from '../components/Tex';
+import { buildCommentary } from '../engine/commentary';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
-import { CURRENCY_LABEL, UNIT_LABEL } from '../engine/types';
+import { CURRENCY_LABEL } from '../engine/types';
+import { draftUnitLabel } from '../engine/validate';
 import { analysisOf, type Analysis, type Scenario, useStore } from '../state/store';
 
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
 
+/** İki senaryo aynı birimde mi? Özel birimlerde ad ve adım da aynı olmalı. */
+function sameUnit(x: Scenario, y: Scenario): boolean {
+  if (x.draft.unit !== y.draft.unit) return false;
+  if (x.draft.unit !== 'ozel') return true;
+  return draftUnitLabel(x.draft) === draftUnitLabel(y.draft) && x.draft.customUnitStep === y.draft.customUnitStep;
+}
+
 export function ScenariosScreen() {
   const s = useStore();
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const analyses = useMemo(() => new Map(s.scenarios.map((sc) => [sc.id, analysisOf(sc.draft)])), [s.scenarios]);
   const current = s.scenarioId ? s.scenarios.find((x) => x.id === s.scenarioId) : undefined;
   const dirty = current ? JSON.stringify(current.draft) !== JSON.stringify(s.draft) || current.name !== s.scenarioName.trim() : true;
 
+  // Silinen senaryolar seçimden düşer.
+  useEffect(() => {
+    setSelected((sel) => {
+      const ids = new Set(s.scenarios.map((x) => x.id));
+      const next = new Set([...sel].filter((id) => ids.has(id)));
+      return next.size === sel.size ? sel : next;
+    });
+  }, [s.scenarios]);
+  useEffect(() => {
+    if (selected.size === 0) setConfirmBulk(false);
+  }, [selected]);
+
+  const allSelected = s.scenarios.length > 0 && selected.size === s.scenarios.length;
+  const someSelected = selected.size > 0 && !allSelected;
+  const toggle = (id: string) =>
+    setSelected((sel) => {
+      const next = new Set(sel);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(s.scenarios.map((x) => x.id)));
+
   const doSave = (asNew: boolean) => {
     const sc = s.saveScenario(asNew);
     if (sc) s.setNotice({ kind: 'ok', text: `“${sc.name}” kaydedildi.` });
+  };
+
+  const bulkDelete = () => {
+    const n = selected.size;
+    s.deleteScenarios([...selected]);
+    setSelected(new Set());
+    setConfirmBulk(false);
+    s.setNotice({ kind: 'ok', text: `${n} senaryo silindi.` });
   };
 
   return (
@@ -50,85 +93,150 @@ export function ScenariosScreen() {
               </button>
             )}
             <button className="btn btn-primary" onClick={() => doSave(false)}>
+              <Save size={16} strokeWidth={1.9} aria-hidden="true" />
               {current ? 'Değişiklikleri kaydet' : 'Senaryoyu kaydet'}
             </button>
           </div>
         </div>
       </Section>
 
-      <Section title={`Kayıtlı senaryolar (${s.scenarios.length})`} description="Aç: senaryoyu yükler ve hesaplar. Kopyasını düzenle: aynı girdilerle yeni, kaydedilmemiş bir analiz başlatır.">
+      <Section
+        title={`Kayıtlı senaryolar (${s.scenarios.length})`}
+        description="Aç: senaryoyu yükler ve hesaplar. Kopyasını düzenle: aynı girdilerle yeni, kaydedilmemiş bir analiz başlatır. Birden çok senaryoyu silmek için soldaki kutuları işaretleyin."
+      >
         {s.scenarios.length === 0 ? (
           <p className="muted">Henüz kayıtlı senaryo yok. Bir analiz girip yukarıdan kaydedebilirsiniz.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Senaryo</th>
-                  <th>Ürün</th>
-                  <th className="c">Birim / Para</th>
-                  <th className="r"><Tex math="D" /></th>
-                  <th className="r"><Tex math="Q^*" /></th>
-                  <th className="r"><Tex math="K(Q^*)" /></th>
-                  <th>Kayıt</th>
-                  <th className="r">İşlemler</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.scenarios.map((sc) => {
-                  const a = analyses.get(sc.id);
-                  const cur = CURRENCY_LABEL[sc.draft.currency];
-                  return (
-                    <tr key={sc.id} className={sc.id === s.scenarioId ? 'current-row' : ''}>
-                      <td>
-                        <strong>{sc.name}</strong>
-                      </td>
-                      <td>
-                        {sc.draft.productName || '—'} {sc.draft.productCode && <span className="code-chip">{sc.draft.productCode}</span>}
-                      </td>
-                      <td className="c">
-                        {UNIT_LABEL[sc.draft.unit]} / {sc.draft.currency}
-                      </td>
-                      <td className="r num">{a ? fmt(a.params.D, 0, 2) : '—'}</td>
-                      <td className="r num">{a ? fmt(a.result.best.Q, a.params.decimals, a.params.decimals) : <span className="warn-text">geçersiz</span>}</td>
-                      <td className="r num nowrap">{a ? `${fmtMoney(a.result.best.cost.total)} ${cur}` : '—'}</td>
-                      <td className="muted nowrap">{dateFmt.format(new Date(sc.savedAt))}</td>
-                      <td className="r">
-                        <div className="btn-row end nowrap">
-                          <button className="btn btn-sm btn-secondary" onClick={() => s.openScenario(sc.id)}>
-                            Aç
-                          </button>
-                          <button className="btn btn-sm btn-secondary" onClick={() => s.copyScenario(sc.id)}>
-                            Kopyasını düzenle
-                          </button>
-                          {confirmDel === sc.id ? (
-                            <>
-                              <button
-                                className="btn btn-sm btn-danger"
-                                onClick={() => {
-                                  s.deleteScenario(sc.id);
-                                  setConfirmDel(null);
-                                }}
-                              >
-                                Evet, sil
-                              </button>
-                              <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(null)}>
-                                Vazgeç
-                              </button>
-                            </>
-                          ) : (
-                            <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(sc.id)}>
-                              Sil
+          <>
+            <div className={`bulk-bar ${selected.size ? 'has-selection' : ''}`} role="toolbar" aria-label="Seçili senaryolar">
+              {selected.size === 0 ? (
+                <span className="muted">Seçili senaryo yok.</span>
+              ) : confirmBulk ? (
+                <>
+                  <span>
+                    <strong>{selected.size}</strong> senaryo kalıcı olarak silinecek. Bu işlem geri alınamaz.
+                  </span>
+                  <div className="btn-row">
+                    <button className="btn btn-sm btn-danger" onClick={bulkDelete}>
+                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                      Evet, {selected.size} senaryoyu sil
+                    </button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setConfirmBulk(false)}>
+                      Vazgeç
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <strong>{selected.size}</strong> senaryo seçildi.
+                  </span>
+                  <div className="btn-row">
+                    <button className="btn btn-sm btn-secondary" onClick={() => setSelected(new Set())}>
+                      Seçimi temizle
+                    </button>
+                    <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirmBulk(true)}>
+                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                      Seçilenleri sil
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="table-wrap">
+              <table className="table scn-table">
+                <thead>
+                  <tr>
+                    <th className="c check-col">
+                      <input
+                        type="checkbox"
+                        aria-label={allSelected ? 'Bütün seçimleri kaldır' : 'Bütün senaryoları seç'}
+                        checked={allSelected}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someSelected;
+                        }}
+                        onChange={toggleAll}
+                      />
+                    </th>
+                    <th>Senaryo</th>
+                    <th>Ürün</th>
+                    <th className="c">Birim / Para</th>
+                    <th className="r">
+                      <Tex math="D" />
+                    </th>
+                    <th className="r">
+                      <Tex math="Q^*" />
+                    </th>
+                    <th className="r">
+                      <Tex math="K(Q^*)" />
+                    </th>
+                    <th>Kayıt</th>
+                    <th className="r">İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.scenarios.map((sc) => {
+                    const a = analyses.get(sc.id);
+                    const cur = CURRENCY_LABEL[sc.draft.currency];
+                    const isSel = selected.has(sc.id);
+                    return (
+                      <tr key={sc.id} className={`${sc.id === s.scenarioId ? 'current-row' : ''} ${isSel ? 'selected-row' : ''}`}>
+                        <td className="c check-col">
+                          <input type="checkbox" aria-label={`“${sc.name}” senaryosunu seç`} checked={isSel} onChange={() => toggle(sc.id)} />
+                        </td>
+                        <td>
+                          <strong>{sc.name}</strong>
+                        </td>
+                        <td>
+                          {sc.draft.productName || '—'} {sc.draft.productCode && <span className="code-chip">{sc.draft.productCode}</span>}
+                        </td>
+                        <td className="c">
+                          {draftUnitLabel(sc.draft)} / {cur}
+                        </td>
+                        <td className="r num">{a ? fmt(a.params.D, 0, 2) : '—'}</td>
+                        <td className="r num">{a ? fmt(a.result.best.Q, a.params.decimals, a.params.decimals) : <span className="warn-text">geçersiz</span>}</td>
+                        <td className="r num nowrap">{a ? `${fmtMoney(a.result.best.cost.total)} ${cur}` : '—'}</td>
+                        <td className="muted nowrap">{dateFmt.format(new Date(sc.savedAt))}</td>
+                        <td className="r">
+                          <div className="btn-row end nowrap">
+                            <button className="btn btn-sm btn-secondary" onClick={() => s.openScenario(sc.id)}>
+                              <FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
+                              Aç
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <button className="btn btn-sm btn-secondary" onClick={() => s.copyScenario(sc.id)}>
+                              <Copy size={14} strokeWidth={1.9} aria-hidden="true" />
+                              Kopyasını düzenle
+                            </button>
+                            {confirmDel === sc.id ? (
+                              <>
+                                <button
+                                  className="btn btn-sm btn-danger"
+                                  onClick={() => {
+                                    s.deleteScenario(sc.id);
+                                    setConfirmDel(null);
+                                  }}
+                                >
+                                  Evet, sil
+                                </button>
+                                <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(null)}>
+                                  Vazgeç
+                                </button>
+                              </>
+                            ) : (
+                              <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(sc.id)} aria-label={`“${sc.name}” senaryosunu sil`}>
+                                <Trash2 size={14} strokeWidth={1.9} aria-hidden="true" />
+                                Sil
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Section>
 
@@ -141,7 +249,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
   const valid = scenarios.filter((sc) => analyses.get(sc.id));
   const [aId, setAId] = useState<string>('');
   const [bId, setBId] = useState<string>('');
-  const sameKind = (x: Scenario, y: Scenario) => x.id !== y.id && x.draft.unit === y.draft.unit && x.draft.currency === y.draft.currency;
+  const sameKind = (x: Scenario, y: Scenario) => x.id !== y.id && sameUnit(x, y) && x.draft.currency === y.draft.currency;
   // Varsayılan temel: eşi olan en eski senaryo (liste en yeniden eskiye sıralı)
   const defaultA = [...valid].reverse().find((x) => valid.some((y) => sameKind(x, y))) ?? valid[0];
   const A = valid.find((x) => x.id === aId) ?? defaultA;
@@ -160,9 +268,10 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
 
   const a = A ? analyses.get(A.id) : null;
   const b = B ? analyses.get(B.id) : null;
+  const optLabel = (x: Scenario) => `${x.name} (${draftUnitLabel(x.draft)}, ${CURRENCY_LABEL[x.draft.currency]})`;
 
   return (
-    <Section title="Senaryo karşılaştırma" description="Talepteki, fiyat teklifindeki veya stokta bulundurma oranındaki bir değişikliğin önerilen miktara, yıllık maliyete ve ortalama stoka etkisini görün. Yalnız aynı birim ve para birimindeki senaryolar karşılaştırılır.">
+    <Section title="Senaryo karşılaştırma" description="İki teklifi veya senaryoyu seçin: önce yönetici yorumu hangi seçeneğin neden tercih edilmesi gerektiğini anlatır, altındaki tablo bütün göstergeleri ve değişimleri verir. Yalnız aynı birim ve para birimindeki senaryolar karşılaştırılır.">
       <div className="grid-2 compare-pick">
         <div className="field">
           <label className="field-label" htmlFor="cmpA">
@@ -171,7 +280,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
           <select id="cmpA" value={A?.id ?? ''} onChange={(e) => setAId(e.target.value)}>
             {valid.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.name} ({UNIT_LABEL[x.draft.unit]}, {x.draft.currency})
+                {optLabel(x)}
               </option>
             ))}
           </select>
@@ -186,7 +295,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
               .filter((x) => x.id !== A?.id)
               .map((x) => (
                 <option key={x.id} value={x.id} disabled={!compatible(x)}>
-                  {x.name} ({UNIT_LABEL[x.draft.unit]}, {x.draft.currency})
+                  {optLabel(x)}
                   {!compatible(x) ? ' (birim/para birimi farklı)' : ''}
                 </option>
               ))}
@@ -198,6 +307,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
           {A.draft.productCode !== B.draft.productCode && (
             <p className="banner info">Uyarı: senaryoların ürün kodları farklı ({A.draft.productCode || '—'} / {B.draft.productCode || '—'}). Karşılaştırma aynı ürün için anlamlıdır.</p>
           )}
+          <ManagerComment a={a} b={b} A={A} B={B} />
           <CompareTable a={a} b={b} nameA={A.name} nameB={B.name} />
         </>
       ) : (
@@ -207,15 +317,72 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
   );
 }
 
+function ManagerComment({ a, b, A, B }: { a: Analysis; b: Analysis; A: Scenario; B: Scenario }) {
+  const c = buildCommentary(
+    { name: A.name, productCode: A.draft.productCode, params: a.params, result: a.result, comparison: a.comparison },
+    { name: B.name, productCode: B.draft.productCode, params: b.params, result: b.result, comparison: b.comparison },
+  );
+  return (
+    <article className={`manager-comment verdict-${c.verdict}`} aria-label="Yönetici yorumu">
+      <header className="mc-head">
+        <span className="mc-icon" aria-hidden="true">
+          {c.verdict === 'esit' ? <Scale size={20} strokeWidth={1.8} /> : <CircleCheck size={20} strokeWidth={1.8} />}
+        </span>
+        <div>
+          <p className="mc-kicker">Yönetici yorumu</p>
+          <h3>{c.headline}</h3>
+          <p className="mc-summary">{c.summary}</p>
+        </div>
+      </header>
+      <div className="mc-grid">
+        <section>
+          <h4>Neden?</h4>
+          <ul>
+            {c.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h4>Uygulamaya etkisi</h4>
+          <ul>
+            {c.operations.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <section className="mc-cautions">
+        <h4>
+          <CircleAlert size={15} strokeWidth={2} aria-hidden="true" /> Dikkat edilmesi gerekenler
+        </h4>
+        <ul>
+          {c.cautions.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </section>
+      <p className="mc-reco">
+        <Lightbulb size={16} strokeWidth={2} aria-hidden="true" />
+        <span>
+          <strong>Öneri:</strong> {c.recommendation}
+        </span>
+      </p>
+    </article>
+  );
+}
+
 function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA: string; nameB: string }) {
   const cur = CURRENCY_LABEL[a.params.currency];
-  const unit = UNIT_LABEL[a.params.unit];
+  const unit = a.params.unitLabel;
   const dec = a.params.decimals;
   const q = (n: number) => fmt(n, dec, dec);
   const offer = (x: Analysis) =>
     x.params.tiers.map((t) => `${t.upper === null ? '∞' : fmt(t.upper, 0, dec)}: ${fmtPrice(t.price)}`).join(', ');
 
   type Row = { label: string; sym?: string; va: number | string; vb: number | string; f?: (n: number) => string; unit?: string; good?: 'low' | 'high'; section?: string };
+  // Not: LaTeX ifadelerinde ters eğik çizgi JavaScript dizgesinde iki kez yazılmalıdır
+  // ('\\bar'); tek yazılırsa '\b' geri silme karakterine dönüşür ve formül bozulur.
   const rows: Row[] = [
     { section: 'Girdiler', label: 'Yıllık gereksinim', sym: 'D', va: a.params.D, vb: b.params.D, f: (n) => fmt(n, 0, 2), unit: `${unit}/yıl` },
     { label: 'Sipariş verme maliyeti', sym: 'A_1', va: a.params.A1, vb: b.params.A1, f: fmtMoney, unit: `${cur}/sipariş` },
@@ -227,11 +394,11 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
     { label: 'Yıllık toplam maliyet', sym: 'K(Q^*)', va: a.result.best.cost.total, vb: b.result.best.cost.total, f: fmtMoney, unit: `${cur}/yıl`, good: 'low' },
     { label: 'Ortalama stok', sym: 'Q^*/2', va: a.result.best.cost.avgStock, vb: b.result.best.cost.avgStock, f: q, unit },
     { label: 'Yıllık sipariş sayısı', sym: 'D/Q^*', va: a.result.best.cost.ordersPerYear, vb: b.result.best.cost.ordersPerYear, f: (n) => fmt(n, 2, 2), unit: 'sipariş/yıl' },
-    { label: 'Ortalama birim maliyet', sym: '\bar{c}(Q^*)', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
-    { label: 'Seçilen kademe', va: `${a.result.bestTier.j}. kademe`, vb: `${b.result.bestTier.j}. kademe` },
+    { label: 'Ortalama birim maliyet', sym: '\\bar{c}(Q^*)', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
+    { label: 'Q*’ın düştüğü kademe aralığı', va: `${a.result.bestTier.j}. kademe aralığı`, vb: `${b.result.bestTier.j}. kademe aralığı` },
     { section: 'İndirimsiz alım (bütün miktarlara ilk kademe fiyatı)', label: 'En iyi sipariş miktarı', va: a.comparison.reference.best.Q, vb: b.comparison.reference.best.Q, f: q, unit },
-    { label: 'Yıllık toplam maliyet', sym: 'K_{\text{ref}}', va: a.comparison.reference.best.cost.total, vb: b.comparison.reference.best.cost.total, f: fmtMoney, unit: `${cur}/yıl` },
-    { label: 'Yıllık tasarruf', sym: 'K_{\text{ref}} - K(Q^*)', va: a.comparison.savings, vb: b.comparison.savings, f: fmtMoney, unit: `${cur}/yıl`, good: 'high' },
+    { label: 'Yıllık toplam maliyet', sym: 'K_{\\text{ref}}', va: a.comparison.reference.best.cost.total, vb: b.comparison.reference.best.cost.total, f: fmtMoney, unit: `${cur}/yıl` },
+    { label: 'Yıllık tasarruf', sym: 'K_{\\text{ref}} - K(Q^*)', va: a.comparison.savings, vb: b.comparison.savings, f: fmtMoney, unit: `${cur}/yıl`, good: 'high' },
     { label: 'Tasarruf oranı', va: a.comparison.savingsPct, vb: b.comparison.savingsPct, f: (n) => fmtPct(n, 2), good: 'high' },
   ];
 

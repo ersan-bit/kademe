@@ -3,7 +3,9 @@ import type { TierAnalysis } from '../engine/types';
 import { CandidateTable, SOURCE_LABEL } from '../screens/StepsScreen';
 import { type Analysis, analysisOf, useStore } from '../state/store';
 import { CostCharts } from './Charts';
+import { useSettings } from '../state/settings';
 import {
+  AllocationList,
   COST_ITEMS,
   K_FORMULA,
   Logo,
@@ -91,9 +93,9 @@ export function PrintReport() {
               </dd>
             </div>
             <div>
-              <dt>Seçilen kademe</dt>
+              <dt>Siparişin fiyatlandırılması ({t.j}. kademe aralığına kadar)</dt>
               <dd>
-                {t.j}. kademe, {fmtPrice(t.price)} {cur}/{unit}
+                <AllocationList params={params} Q={best.Q} />
               </dd>
             </div>
             <div>
@@ -367,6 +369,7 @@ export function PrintReport() {
 }
 
 function ReportHead() {
+  const { preparedBy, organization } = useSettings();
   return (
     <header className="pr-head">
       <div className="pr-brand">
@@ -376,7 +379,11 @@ function ReportHead() {
           <div className="pr-sub">Kademeli indirim analizi raporu</div>
         </div>
       </div>
-      <div className="pr-meta">{dateFmt.format(new Date())}</div>
+      <div className="pr-meta">
+        {organization.trim() && <div>{organization.trim()}</div>}
+        {preparedBy.trim() && <div>Hazırlayan: {preparedBy.trim()}</div>}
+        <div>{dateFmt.format(new Date())}</div>
+      </div>
     </header>
   );
 }

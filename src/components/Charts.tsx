@@ -3,7 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, Responsive
 import { chartData } from '../engine/engine';
 import { fmt, sub } from '../engine/format';
 import type { OptimizationResult } from '../engine/types';
-import { CURRENCY_LABEL, UNIT_LABEL } from '../engine/types';
+import { CURRENCY_LABEL } from '../engine/types';
 import { Tex } from './Tex';
 import { useTheme } from '../state/theme';
 
@@ -83,7 +83,7 @@ export function CostCharts({ result, height = 300, printWidth }: { result: Optim
   const size = printWidth ? { width: printWidth, height } : {};
   const data = chartData(result);
   const { params } = result;
-  const unit = UNIT_LABEL[params.unit];
+  const unit = params.unitLabel;
   const cur = CURRENCY_LABEL[params.currency];
   const dec = params.decimals;
 

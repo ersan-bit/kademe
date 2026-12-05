@@ -21,6 +21,8 @@ function montaj(): Draft {
     productName: 'Montaj Parçası',
     productCode: 'MNT-007',
     unit: 'adet',
+    customUnitLabel: '',
+    customUnitStep: '1',
     currency: 'USD',
     D: '300.000',
     A1: '80',
@@ -186,7 +188,7 @@ describe('Fiyat eşiği ve eşiğin bir adım üzeri', () => {
 describe('Tek fiyatlı analiz', () => {
   it('klasik EOQ ile çakışır', () => {
     const input: ModelInput = {
-      unit: 'adet', currency: 'TRY', D: 1000, A1: 50, A2: 0, iPercent: 25, h: 0, hPeriod: 'yillik',
+      unit: 'adet', unitLabel: 'adet', step: 1, currency: 'TRY', D: 1000, A1: 50, A2: 0, iPercent: 25, h: 0, hPeriod: 'yillik',
       tiers: [{ upper: null, price: 20 }],
     };
     const { result } = analyze(input);
@@ -200,7 +202,7 @@ describe('Tek fiyatlı analiz', () => {
 
 describe('Ondalıklı sipariş adımı (kg, 0,01)', () => {
   const input: ModelInput = {
-    unit: 'kg', currency: 'TRY', D: 120, A1: 15, A2: 5, iPercent: 30, h: 0.05, hPeriod: 'aylik',
+    unit: 'kg', unitLabel: 'kg', step: 0.01, currency: 'TRY', D: 120, A1: 15, A2: 5, iPercent: 30, h: 0.05, hPeriod: 'aylik',
     tiers: [
       { upper: 5.5, price: 40 },
       { upper: 12.25, price: 37.5 },
@@ -244,7 +246,7 @@ describe('Küçük örneklerde tam tarama', () => {
         price = Math.max(1, price - Math.round(rnd() * 6));
       }
       const input: ModelInput = {
-        unit: 'adet', currency: 'TRY',
+        unit: 'adet', unitLabel: 'adet', step: 1, currency: 'TRY',
         D: 100 + Math.floor(rnd() * 5000),
         A1: 5 + Math.round(rnd() * 200),
         A2: Math.round(rnd() * 50),
@@ -267,7 +269,7 @@ describe('Eşitlikte küçük Q seçilir', () => {
     // D=1, A=100, c=0 yerine: i=0, h=4 → K = 100/Q + D·c + 2Q; Q=7: 14,2857+14; Q=8: 12,5+16
     // Doğrudan simetri: A·D = 2·h/2·Q1·Q2 → A·D/Q + (h/2)Q eşit olur, Q1=5, Q2=6 için A·D = (h/2)·30
     const input: ModelInput = {
-      unit: 'adet', currency: 'TRY', D: 30, A1: 1, A2: 0, iPercent: 0, h: 2, hPeriod: 'yillik',
+      unit: 'adet', unitLabel: 'adet', step: 1, currency: 'TRY', D: 30, A1: 1, A2: 0, iPercent: 0, h: 2, hPeriod: 'yillik',
       tiers: [{ upper: null, price: 1 }],
     };
     const { result } = analyze(input);
