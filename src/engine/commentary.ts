@@ -31,7 +31,7 @@ export interface Commentary {
 const EPS_MONEY = 0.005;
 
 function q(p: Params, n: number) {
-  return fmt(n, p.decimals, p.decimals);
+  return fmt(n, 0, p.decimals);
 }
 
 function signed(n: number, f: (x: number) => string) {

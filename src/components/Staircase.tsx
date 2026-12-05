@@ -38,7 +38,7 @@ export function Staircase({ result }: { result: OptimizationResult }) {
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Fiyat kademeleri; önerilen miktar ${fmt(best.Q, dec, dec)} ${unit}, ${best.tierJ}. kademe aralığına düşer; vurgulu alan siparişin her kademe aralığından alınan kısmıdır`}
+        aria-label={`Fiyat kademeleri; önerilen miktar ${fmt(best.Q, 0, dec)} ${unit}, ${result.bestTier.j}. kademe aralığına düşer; vurgulu alan siparişin her kademe aralığından alınan kısmıdır`}
       >
         {tiers.map((t) => {
           const x0 = x(t.lower);
@@ -72,7 +72,7 @@ export function Staircase({ result }: { result: OptimizationResult }) {
         <line x1={qx} x2={qx} y1={14} y2={yBase} className="q-marker" />
         <circle cx={qx} cy={yBase} r={4} className="q-dot" />
         <text x={labelAnchor === 'end' ? qx - 6 : labelAnchor === 'start' ? qx + 6 : qx} y={12} textAnchor={labelAnchor} className="q-label">
-          Q* = {fmt(best.Q, dec, dec)}
+          Q* = {fmt(best.Q, 0, dec)}
         </text>
       </svg>
       <figcaption>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fmt, parseTrNumber, toInputString } from '../engine/format';
+import { parseTrNumber, toInputString } from '../engine/format';
 import { CURRENCIES, UNIT_GROUPS, UNITS, type Currency, type Unit } from '../engine/types';
 import { Tex } from './Tex';
 
@@ -78,7 +78,7 @@ export function UnitSelect({ id, value, onChange }: { id: string; value: Unit; o
         <optgroup key={g} label={g}>
           {UNITS.filter((u) => u.group === g).map((u) => (
             <option key={u.id} value={u.id}>
-              {u.name} (adım {fmt(u.step, 0, 4)})
+              {u.name}
             </option>
           ))}
         </optgroup>

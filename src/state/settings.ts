@@ -15,7 +15,6 @@ export interface Settings {
   /** Yeni analiz varsayılanları */
   defaultUnit: Unit;
   defaultCustomUnitLabel: string;
-  defaultCustomUnitStep: string;
   defaultCurrency: Currency;
   defaultHPeriod: HPeriod;
   /** Rapor bilgileri (PDF ve Excel) */
@@ -30,7 +29,6 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarStart: 'son',
   defaultUnit: 'adet',
   defaultCustomUnitLabel: '',
-  defaultCustomUnitStep: '1',
   defaultCurrency: 'TRY',
   defaultHPeriod: 'yillik',
   preparedBy: '',
@@ -53,7 +51,6 @@ export function sanitizeSettings(raw: unknown): Settings {
     sidebarStart: r.sidebarStart === 'acik' || r.sidebarStart === 'kapali' || r.sidebarStart === 'son' ? r.sidebarStart : d.sidebarStart,
     defaultUnit: r.defaultUnit === 'ozel' || unitDef(String(r.defaultUnit)) ? (r.defaultUnit as Unit) : d.defaultUnit,
     defaultCustomUnitLabel: str(r.defaultCustomUnitLabel, d.defaultCustomUnitLabel, 16),
-    defaultCustomUnitStep: str(r.defaultCustomUnitStep, d.defaultCustomUnitStep, 12),
     defaultCurrency: typeof r.defaultCurrency === 'string' && r.defaultCurrency in CURRENCY_LABEL ? (r.defaultCurrency as Currency) : d.defaultCurrency,
     defaultHPeriod: r.defaultHPeriod === 'aylik' ? 'aylik' : 'yillik',
     preparedBy: str(r.preparedBy, d.preparedBy),
@@ -109,7 +106,6 @@ export function draftDefaults(s: Settings = current): DraftDefaults {
   return {
     unit: s.defaultUnit,
     customUnitLabel: s.defaultCustomUnitLabel,
-    customUnitStep: s.defaultCustomUnitStep,
     currency: s.defaultCurrency,
     hPeriod: s.defaultHPeriod,
   };

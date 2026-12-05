@@ -54,13 +54,12 @@ describe('LaTeX kaçış hataları (ör. "\\bar" yerine "\\\\bar")', () => {
 });
 
 describe('eski kayıtlarla uyumluluk ve özel birim', () => {
-  it('1.1 sürümünde kaydedilmiş taslak yeni alanlarla tamamlanır', () => {
-    const old = { ...examplePackaging() } as Partial<AnalysisDraft>;
+  it('eski sürümde kaydedilmiş taslak bugünkü yapıya getirilir', () => {
+    const old = { ...examplePackaging(), customUnitStep: '0,5' } as Partial<AnalysisDraft> & { customUnitStep?: string };
     delete old.customUnitLabel;
-    delete old.customUnitStep;
     const d = normalizeDraft(old);
     expect(d.customUnitLabel).toBe('');
-    expect(d.customUnitStep).toBe('1');
+    expect('customUnitStep' in d).toBe(false);
     expect(validateDraft(d).ok).toBe(true);
   });
 
@@ -70,27 +69,26 @@ describe('eski kayıtlarla uyumluluk ve özel birim', () => {
     expect(d.currency).toBe('TRY');
   });
 
-  it('özel birim: ad ve adım zorunlu, sınırlar adıma uymalı', () => {
-    const base = { ...examplePackaging(), unit: 'ozel' as const, customUnitLabel: '', customUnitStep: '' };
+  it('özel birim: yalnız ad istenir ve sayılabilir (tam sayı) kabul edilir', () => {
+    const base = { ...examplePackaging(), unit: 'ozel' as const, customUnitLabel: '' };
     const v1 = validateDraft(base);
     expect(v1.ok).toBe(false);
     expect(v1.fieldErrors.customUnitLabel).toBeTruthy();
-    expect(v1.fieldErrors.customUnitStep).toBeTruthy();
 
-    const v2 = validateDraft({ ...base, customUnitLabel: 'bidon', customUnitStep: '0,5' });
+    const v2 = validateDraft({ ...base, customUnitLabel: 'bidon' });
     expect(v2.ok).toBe(true);
     expect(v2.input?.unitLabel).toBe('bidon');
-    expect(v2.input?.step).toBe(0.5);
+    expect(v2.input?.integer).toBe(true);
 
-    const v3 = validateDraft({ ...base, customUnitLabel: 'bidon', customUnitStep: '0,5', tiers: [{ id: 'a', upper: '500,25', unlimited: false, price: '50' }, { id: 'b', upper: '', unlimited: true, price: '44' }] });
-    expect(v3.tierErrors[0].upper).toMatch(/adımına/);
+    const v3 = validateDraft({ ...base, customUnitLabel: 'bidon', tiers: [{ id: 'a', upper: '500,25', unlimited: false, price: '50' }, { id: 'b', upper: '', unlimited: true, price: '44' }] });
+    expect(v3.tierErrors[0].upper).toMatch(/tam sayı/);
   });
 
-  it('ton (adım 0,001) ile hesap yapılır ve Q* adıma uyar', () => {
+  it('ton ölçülebilir birimdir: Q* yuvarlanmaz', () => {
     const a = analysisOf({ ...examplePackaging(), unit: 'ton', D: '120,5', tiers: [{ id: 'a', upper: '10,5', unlimited: false, price: '50' }, { id: 'b', upper: '', unlimited: true, price: '44' }] });
     expect(a).not.toBeNull();
-    const q = a!.result.best.Q * 1000;
-    expect(Math.abs(q - Math.round(q))).toBeLessThan(1e-6);
+    const own = a!.result.tiers.find((t) => t.inRange && t.candidates.some((c) => c.isBest))!;
+    expect(a!.result.best.Q).toBe(own.Q0);
   });
 });
 

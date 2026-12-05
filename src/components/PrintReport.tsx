@@ -1,6 +1,6 @@
 import { fmt, fmtMoney, fmtNum, fmtPct, fmtPrice } from '../engine/format';
 import type { TierAnalysis } from '../engine/types';
-import { CandidateTable, SOURCE_LABEL } from '../screens/StepsScreen';
+import { CANDIDATE_RULE, CandidateTable, SOURCE_LABEL } from '../screens/StepsScreen';
 import { type Analysis, analysisOf, useStore } from '../state/store';
 import { CostCharts } from './Charts';
 import { useSettings } from '../state/settings';
@@ -23,7 +23,7 @@ import {
   txUnit,
   unitL,
 } from './common';
-import { Decision } from './Decision';
+import { Decision, NOT_VALID } from './Decision';
 import { Staircase } from './Staircase';
 import { Tex } from './Tex';
 
@@ -163,7 +163,6 @@ export function PrintReport() {
           }
         />
         <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(`${cur}/sipariş`)}`} />
-        <Tex block math={`\\Delta Q = ${tx(params.step, 0, 2)}${txUnit(unit)}`} />
       </div>
 
       {/* 3. Fiyat kademeleri */}
@@ -295,8 +294,7 @@ export function PrintReport() {
         <p>Türevi sıfıra eşitlenerek kademenin teorik en iyi miktarı bulunur:</p>
         <Tex block math="\frac{dK_j}{dQ} = -\frac{D\,(A + F_j)}{Q^2} + \frac{i\,c_j + h}{2} = 0 \quad\Longrightarrow\quad Q_j^{\circ} = \sqrt{\frac{2D\,(A + F_j)}{i\,c_j + h}}" />
         <p>
-          Her kademede <Tex math="Q_j^{\circ}" /> sipariş adımına aşağı ve yukarı yuvarlanır, kademe aralığına sınırlanır; fiyat kırılma noktaları da ayrıca aday olur. Bütün
-          adaylar aynı <Tex math="K(Q)" /> fonksiyonuyla karşılaştırılır ve en düşük maliyetli miktar <Tex math="Q^*" /> seçilir.
+          {CANDIDATE_RULE} En düşük maliyetli miktar <Tex math="Q^*" /> seçilir.
         </p>
       </div>
 
@@ -388,13 +386,14 @@ function ReportHead() {
   );
 }
 
-/** Bir kademenin teorik miktarı, yuvarlama adımları ve adaylarının maliyet kalemleri */
+/** Bir kademenin teorik miktarı, aralık kontrolü ve (geçerliyse) adaylarının maliyet kalemleri */
 function TierWork({ analysis, ta }: { analysis: Analysis; ta: TierAnalysis }) {
   const { params } = analysis;
   const t = ta.tier;
   const j = t.j;
   const cur = curOf(params);
-  const validRange = ta.validHigh === null ? `[${txQ(params, ta.validLow)},\\ \\infty)` : `[${txQ(params, ta.validLow)},\\ ${txQ(params, ta.validHigh)}]`;
+  const q0 = tx(ta.Q0, 2, 2);
+  const rangeCheck = t.upper === null ? `${q0} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${q0} \\le ${txQ(params, t.upper)}`;
   return (
     <section className="pr-tier">
       <h3>
@@ -405,14 +404,20 @@ function TierWork({ analysis, ta }: { analysis: Analysis; ta: TierAnalysis }) {
         block
         math={`Q_{${j}}^{\\circ} = \\sqrt{\\frac{2 \\times ${txNum(params.D)} \\times (${txNum(params.A)} + ${tx(t.F, 0, 4)})}{${txNum(params.i, 6)} \\times ${txPrice(t.price)} + ${txNum(params.h, 6)}}} = ${tx(ta.Q0, 2, 2)}`}
       />
-      <Tex
-        block
-        math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\quad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}, \\quad \\text{geçerli aralık } ${validRange}`}
-      />
+      {ta.inRange ? (
+        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{kendi aralığında, geçerli çözüm}`} />
+      ) : (
+        <Tex block math={`Q_{${j}}^{\\circ} = ${q0} \\;\\Rightarrow\\; \\text{kendi aralığında değil}`} />
+      )}
+      {ta.inRange && params.integer && ta.floorQ !== null && ta.ceilQ !== null && (
+        <Tex block math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}`} />
+      )}
       <p className="pr-text">
-        {ta.inRange ? 'Teorik miktar kendi aralığında.' : 'Teorik miktar aralığın dışında; aday, kademenin en yakın geçerli sınırına çekildi.'} Adaylar:{' '}
-        {ta.candidates.map((cd) => `${fmtQ(params, cd.Q)} (${cd.sources.map((s) => SOURCE_LABEL[s]).join(', ')})`).join('; ')}.
+        {ta.inRange
+          ? `Adaylar: ${ta.candidates.map((cd) => `${fmtQ(params, cd.Q)} (${cd.sources.map((s) => SOURCE_LABEL[s]).join(', ')})`).join('; ')}.`
+          : NOT_VALID}
       </p>
+      {ta.candidates.length > 0 && (
       <table className="table pr-table">
         <thead>
           <tr>
@@ -462,6 +467,7 @@ function TierWork({ analysis, ta }: { analysis: Analysis; ta: TierAnalysis }) {
           </tr>
         </tfoot>
       </table>
+      )}
     </section>
   );
 }

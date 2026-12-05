@@ -22,7 +22,6 @@ function montaj(): Draft {
     productCode: 'MNT-007',
     unit: 'adet',
     customUnitLabel: '',
-    customUnitStep: '1',
     currency: 'USD',
     D: '300.000',
     A1: '80',
@@ -45,13 +44,12 @@ function inputOf(draft: AnalysisDraft): ModelInput {
   return v.input;
 }
 
-/** Tüm geçerli sipariş miktarlarını tarayarak en iyi Q'yu bulur. */
-function bruteForce(input: ModelInput, qMaxTicks: number) {
+/** Bütün tam sayı sipariş miktarlarını (1 … qMax) tarayarak en iyi Q'yu bulur. */
+function bruteForce(input: ModelInput, qMax: number) {
   const params = buildParams(input);
   let bestQ = 0;
   let bestK = Infinity;
-  for (let t = 1; t <= qMaxTicks; t++) {
-    const Q = Number((t * params.step).toFixed(params.decimals));
+  for (let Q = 1; Q <= qMax; Q++) {
     const K = costAt(params, Q).total;
     if (K < bestK) {
       bestK = K;
@@ -118,9 +116,12 @@ describe('Montaj Parçası / MNT-007', () => {
     }
   });
 
-  it('sonlu kırılma noktaları aday olarak maliyetlendirilir', () => {
-    const qs = result.candidates.map((c) => c.Q);
-    expect(qs).toEqual(expect.arrayContaining([10000, 30000, 50000, 30001, 50001]));
+  it('yalnız kendi aralığındaki Qⱼ° aday üretir; indirim sınırları aday değildir', () => {
+    expect(result.candidates.map((c) => c.Q)).toEqual([6546, 6547, 11355, 11356]);
+    expect(result.tiers[2].candidates).toEqual([]);
+    expect(result.tiers[3].candidates).toEqual([]);
+    expect(result.tiers[2].bestInTier).toBeNull();
+    expect(result.tiers[3].floorQ).toBeNull();
   });
 
   it('kaba tarama ile aynı sonucu verir', () => {
@@ -164,9 +165,9 @@ describe('Sevkiyat Kolisi / AMB-001', () => {
   });
 });
 
-describe('Fiyat eşiği ve eşiğin bir adım üzeri', () => {
+describe('Fiyat eşiği ve eşiğin bir birim üzeri', () => {
   const params = buildParams(inputOf(montaj()));
-  it('eşikte önceki fiyat, bir adım üzerinde yeni fiyat geçerli', () => {
+  it('eşikte önceki fiyat, bir birim üzerinde yeni fiyat geçerli', () => {
     expect(costAt(params, 10000).tierJ).toBe(1);
     expect(costAt(params, 10001).tierJ).toBe(2);
     expect(purchaseValue(params, 10001)).toBeCloseTo(10000.98, 8);
@@ -188,7 +189,7 @@ describe('Fiyat eşiği ve eşiğin bir adım üzeri', () => {
 describe('Tek fiyatlı analiz', () => {
   it('klasik EOQ ile çakışır', () => {
     const input: ModelInput = {
-      unit: 'adet', unitLabel: 'adet', step: 1, currency: 'TRY', D: 1000, A1: 50, A2: 0, iPercent: 25, h: 0, hPeriod: 'yillik',
+      unit: 'adet', unitLabel: 'adet', integer: true, currency: 'TRY', D: 1000, A1: 50, A2: 0, iPercent: 25, h: 0, hPeriod: 'yillik',
       tiers: [{ upper: null, price: 20 }],
     };
     const { result } = analyze(input);
@@ -200,29 +201,33 @@ describe('Tek fiyatlı analiz', () => {
   });
 });
 
-describe('Ondalıklı sipariş adımı (kg, 0,01)', () => {
+describe('Ölçülebilir birim (kg): miktar ondalıklı', () => {
   const input: ModelInput = {
-    unit: 'kg', unitLabel: 'kg', step: 0.01, currency: 'TRY', D: 120, A1: 15, A2: 5, iPercent: 30, h: 0.05, hPeriod: 'aylik',
+    unit: 'kg', unitLabel: 'kg', integer: false, currency: 'TRY', D: 120, A1: 15, A2: 5, iPercent: 30, h: 0.05, hPeriod: 'aylik',
     tiers: [
       { upper: 5.5, price: 40 },
       { upper: 12.25, price: 37.5 },
       { upper: null, price: 36 },
     ],
   };
-  it('adaylar 0,01 adımına yuvarlanır ve kaba taramayla aynı sonucu verir', () => {
-    const { result, params } = analyze(input);
-    expect(params.step).toBe(0.01);
-    for (const c of result.candidates) {
-      expect(Math.abs(c.Q * 100 - Math.round(c.Q * 100))).toBeLessThan(1e-9);
-    }
-    const bf = bruteForce(input, 6000); // 0,01 … 60,00 kg
-    expect(result.best.Q).toBe(bf.bestQ);
-    expect(result.best.cost.total).toBeCloseTo(bf.bestK, 9);
-  });
-  it('alt sınır Nⱼ₋₁ + 0,01 olur', () => {
+  it('Q* yuvarlanmadan geçerli Qⱼ°’ın kendisidir', () => {
     const { result } = analyze(input);
-    expect(result.tiers[1].validLow).toBe(5.51);
-    expect(result.tiers[2].validLow).toBe(12.26);
+    const own = result.tiers.find((t) => t.tier.j === result.best.tierJ)!;
+    expect(own.inRange).toBe(true);
+    expect(result.best.Q).toBe(own.Q0);
+    expect(result.best.sources).toEqual(['teorik']);
+    for (const t of result.tiers) expect(t.candidates.length).toBe(t.inRange ? 1 : 0);
+  });
+  it('ince taramadaki hiçbir miktar Q*’dan ucuz değildir', () => {
+    const { result, params } = analyze(input);
+    for (let q = 0.001; q <= 60; q += 0.001) {
+      expect(costAt(params, q).total).toBeGreaterThanOrEqual(result.best.cost.total - 1e-9);
+    }
+  });
+  it('kademe sınırları ondalıklı girilebilir', () => {
+    const d = examplePackaging();
+    const v = validateDraft({ ...d, unit: 'kg', tiers: [{ ...d.tiers[0], upper: '500,25' }, { ...d.tiers[1], upper: '1.000,5' }, d.tiers[2]] });
+    expect(v.ok).toBe(true);
   });
 });
 
@@ -233,8 +238,8 @@ describe('Küçük örneklerde tam tarama', () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  it('rastgele 40 küçük örnekte optimizasyon = kaba tarama', () => {
-    for (let n = 0; n < 40; n++) {
+  it('rastgele 400 küçük örnekte optimizasyon = kaba tarama', () => {
+    for (let n = 0; n < 400; n++) {
       const tierCount = 1 + Math.floor(rnd() * 4);
       const tiers: ModelInput['tiers'] = [];
       let upper = 0;
@@ -246,7 +251,7 @@ describe('Küçük örneklerde tam tarama', () => {
         price = Math.max(1, price - Math.round(rnd() * 6));
       }
       const input: ModelInput = {
-        unit: 'adet', unitLabel: 'adet', step: 1, currency: 'TRY',
+        unit: 'adet', unitLabel: 'adet', integer: true, currency: 'TRY',
         D: 100 + Math.floor(rnd() * 5000),
         A1: 5 + Math.round(rnd() * 200),
         A2: Math.round(rnd() * 50),
@@ -256,7 +261,7 @@ describe('Küçük örneklerde tam tarama', () => {
         tiers,
       };
       const { result } = analyze(input);
-      const bf = bruteForce(input, 3000);
+      const bf = bruteForce(input, 20000); // en iyi miktar 3.000’i aşabilir (ör. 4.541)
       expect(result.best.cost.total).toBeCloseTo(bf.bestK, 7);
       expect(result.best.Q).toBe(bf.bestQ);
     }
@@ -269,7 +274,7 @@ describe('Eşitlikte küçük Q seçilir', () => {
     // D=1, A=100, c=0 yerine: i=0, h=4 → K = 100/Q + D·c + 2Q; Q=7: 14,2857+14; Q=8: 12,5+16
     // Doğrudan simetri: A·D = 2·h/2·Q1·Q2 → A·D/Q + (h/2)Q eşit olur, Q1=5, Q2=6 için A·D = (h/2)·30
     const input: ModelInput = {
-      unit: 'adet', unitLabel: 'adet', step: 1, currency: 'TRY', D: 30, A1: 1, A2: 0, iPercent: 0, h: 2, hPeriod: 'yillik',
+      unit: 'adet', unitLabel: 'adet', integer: true, currency: 'TRY', D: 30, A1: 1, A2: 0, iPercent: 0, h: 2, hPeriod: 'yillik',
       tiers: [{ upper: null, price: 1 }],
     };
     const { result } = analyze(input);
@@ -317,15 +322,13 @@ describe('Geçersiz girdiler', () => {
     const v = validateDraft(d);
     expect(v.tierErrors[1].upper).toMatch(/büyük olmalı/);
   });
-  it('sınırlar sipariş adımına uymalı', () => {
+  it('sayılabilir birimde sınırlar tam sayı olmalı; ölçülebilir birimde ondalıklı olabilir', () => {
     const d = base();
     d.tiers[0].upper = '10.000,5';
-    expect(validateDraft(d).tierErrors[0].upper).toMatch(/adım/);
+    expect(validateDraft(d).tierErrors[0].upper).toMatch(/tam sayı/);
     const k = base();
     k.unit = 'kg';
     k.tiers[0].upper = '10.000,005';
-    expect(validateDraft(k).tierErrors[0].upper).toMatch(/adım/);
-    k.tiers[0].upper = '10.000,25';
     expect(validateDraft(k).tierErrors[0].upper).toBeUndefined();
   });
   it('fiyatlar kademe ilerledikçe artmamalı', () => {

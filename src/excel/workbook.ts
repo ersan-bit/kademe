@@ -32,7 +32,7 @@ const thin = (argb = C.line): Partial<ExcelJS.Border> => ({ style: 'thin', color
 const box = (argb = C.line): Partial<ExcelJS.Borders> => ({ top: thin(argb), left: thin(argb), bottom: thin(argb), right: thin(argb) });
 
 function qtyFmt(p: Params): string {
-  return p.decimals === 0 ? '#,##0' : `#,##0.${'0'.repeat(p.decimals)}`;
+  return p.integer ? '#,##0' : '#,##0.00#';
 }
 function moneyFmt(): string {
   return getMoneyDigits() === 0 ? '#,##0' : '#,##0.00';
@@ -117,7 +117,13 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   const inRows: InRow[] = [
     { label: 'Ürün birimi', sym: '', value: unit, unit: '', note: 'Programda seçilen birim (yalnız bilgi).' },
     { label: 'Para birimi', sym: '', value: cur, unit: '', note: 'Programda seçilen para birimi (yalnız bilgi).' },
-    { label: 'Sipariş adımı', sym: 'ΔQ', value: p.step, unit, note: 'Sipariş miktarının en küçük artışı.', name: 'Adim_dQ', fmt: '#,##0.####', isInput: true },
+    {
+      label: 'Miktar türü',
+      sym: '',
+      value: p.integer ? 'Tam sayı (sayılabilir birim)' : 'Ondalıklı (ölçülebilir birim)',
+      unit: '',
+      note: p.integer ? 'Qⱼ° aşağı ve yukarı tam sayıya yuvarlanır (yalnız bilgi).' : 'Qⱼ° olduğu gibi kullanılır (yalnız bilgi).',
+    },
     { label: 'Yıllık gereksinim', sym: 'D', value: p.D, unit: `${unit}/yıl`, note: 'Bir yılda kullanılacak toplam miktar.', name: 'Talep_D', fmt: '#,##0.####', isInput: true },
     { label: 'Sipariş verme maliyeti', sym: 'A₁', value: p.A1, unit: `${cur}/sipariş`, note: 'Her sipariş için ödenen sabit tutar.', name: 'Siparis_A1', fmt: NUM_FMT, isInput: true },
     { label: 'İlave parti maliyeti', sym: 'A₂', value: p.A2, unit: `${cur}/sipariş`, note: 'Teslim alma, kalite kontrol gibi siparişe bağlı ek tutar.', name: 'Ilave_A2', fmt: NUM_FMT, isInput: true },
@@ -176,12 +182,13 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     pr.numFmt = PRICE_FMT;
     wsIn.getCell(r, 5).numFmt = mf;
     wsIn.getCell(r, 6).numFmt = '#,##0.00##';
-    wsIn.getCell(r, 7).numFmt = qf;
+    // Son kademede 1E+300 "∞" olarak görünür (sütuna sığmayan ##### yerine).
+    wsIn.getCell(r, 7).numFmt = `[>=1E+299]"∞";${qf}`;
   });
   const tLast = tRow(k);
   const noteRow = tLast + 2;
   wsIn.getCell(noteRow, 1).value =
-    'Not: Kademe sayısı bu dosyada sabittir. Kademe eklemek veya çıkarmak için programda düzenleyip Excel raporunu yeniden alın. Sınırlar sipariş adımına uymalı ve artmalı; fiyatlar sonraki kademede yükselmemelidir.';
+    `Not: Kademe sayısı bu dosyada sabittir. Kademe eklemek veya çıkarmak için programda düzenleyip Excel raporunu yeniden alın. Sınırlar artmalı${p.integer ? ' ve tam sayı olmalı' : ''}; fiyatlar sonraki kademede yükselmemelidir.`;
   wsIn.mergeCells(noteRow, 1, noteRow, 7);
   wsIn.getCell(noteRow, 1).alignment = { wrapText: true, vertical: 'top' };
   wsIn.getRow(noteRow).height = 44;
@@ -192,11 +199,17 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
 
   // -------------------------------------------------------------------------
   // Adaylar
-  title(wsCand, 'Kademe analizi ve aday sipariş miktarları', 'Her kademede teorik miktar Qⱼ° = √[2D(A + Fⱼ)/(i·cⱼ + h)] hesaplanır; adaylar aynı K(Q) fonksiyonuyla karşılaştırılır.');
+  title(
+    wsCand,
+    'Kademe analizi ve aday sipariş miktarları',
+    `Her kademede Qⱼ° = √[2D(A + Fⱼ)/(i·cⱼ + h)] hesaplanır. Yalnız kendi aralığına düşen Qⱼ° geçerli çözümdür${p.integer ? ' ve aşağı/yukarı tam sayıya yuvarlanır' : ''}; aralık dışındakiler elenir, indirim sınırları aday yapılmaz.`,
+  );
   wsCand.columns = [{ width: 12 }, { width: 22 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 22 }];
   sectionTitle(wsCand, 4, 'Kademe analizi');
   const aHead = 5;
-  header(wsCand, aHead, ['Kademe j', 'Alt sınır Nⱼ₋₁', 'Üst sınır Nⱼ', 'cⱼ', 'Fⱼ', '2D(A + Fⱼ)', 'i·cⱼ + h', 'Teorik miktar Qⱼ°', 'Aralıkta mı?', 'Aşağı yuvarlanmış', 'Yukarı yuvarlanmış', 'Geçerli alt sınır', 'Geçerli üst sınır']);
+  const aCols = ['Kademe j', 'Alt sınır Nⱼ₋₁', 'Üst sınır Nⱼ', 'cⱼ', 'Fⱼ', '2D(A + Fⱼ)', 'i·cⱼ + h', 'Teorik miktar Qⱼ°', 'Kendi aralığında mı?'];
+  if (p.integer) aCols.push('Aşağı tam sayı ⌊Qⱼ°⌋', 'Yukarı tam sayı ⌈Qⱼ°⌉');
+  header(wsCand, aHead, aCols);
   const a0 = aHead + 1;
   const aRow = (j: number) => a0 + j - 1;
   result.tiers.forEach((ta) => {
@@ -212,12 +225,14 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     wsCand.getCell(r, 7).value = f(`Oran_i*D${r}+Depo_h`, ta.denom);
     wsCand.getCell(r, 8).value = f(`SQRT(F${r}/G${r})`, ta.Q0);
     wsCand.getCell(r, 9).value = f(`IF(AND(H${r}>B${r},OR(${up}="",H${r}<=${up})),"Evet","Hayır")`, ta.inRange ? 'Evet' : 'Hayır');
-    wsCand.getCell(r, 10).value = f(`ROUND(ROUNDDOWN(H${r}/Adim_dQ+1E-9,0)*Adim_dQ,6)`, ta.floorQ);
-    wsCand.getCell(r, 11).value = f(`ROUND(ROUNDUP(H${r}/Adim_dQ-1E-9,0)*Adim_dQ,6)`, ta.ceilQ);
-    wsCand.getCell(r, 12).value = f(`ROUND(B${r}+Adim_dQ,6)`, ta.validLow);
-    wsCand.getCell(r, 13).value = f(`IF(${up}="","∞",${up})`, ta.validHigh ?? '∞');
-    for (let c = 1; c <= 13; c++) bordered(wsCand.getCell(r, c));
-    [2, 3, 10, 11, 12, 13].forEach((c) => (wsCand.getCell(r, c).numFmt = qf));
+    if (p.integer) {
+      // Geçerli değilse boş kalır; ⌊Qⱼ°⌋ = 0 olursa sipariş miktarı en az 1 alınır.
+      wsCand.getCell(r, 10).value = f(`IF(I${r}="Evet",MAX(1,ROUNDDOWN(H${r}+1E-9,0)),"")`, ta.floorQ === null ? '' : Math.max(1, ta.floorQ));
+      wsCand.getCell(r, 11).value = f(`IF(I${r}="Evet",ROUNDUP(H${r}-1E-9,0),"")`, ta.ceilQ ?? '');
+    }
+    const lastCol = p.integer ? 11 : 9;
+    for (let c = 1; c <= lastCol; c++) bordered(wsCand.getCell(r, c));
+    [2, 3, 10, 11].forEach((c) => (wsCand.getCell(r, c).numFmt = qf));
     wsCand.getCell(r, 4).numFmt = PRICE_FMT;
     wsCand.getCell(r, 5).numFmt = '#,##0.00##';
     wsCand.getCell(r, 6).numFmt = NUM_FMT;
@@ -246,24 +261,26 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   for (const ta of result.tiers) {
     const j = ta.tier.j;
     const ar = aRow(j);
-    const up = IN('C', j);
-    const kinds: { label: string; formula: string; q: number }[] = [
-      { label: 'Aşağı yuvarlama', formula: `MAX(L${ar},IF(${up}="",J${ar},MIN(${up},J${ar})))`, q: clampQ(ta.floorQ, ta.validLow, ta.validHigh) },
-      { label: 'Yukarı yuvarlama', formula: `MAX(L${ar},IF(${up}="",K${ar},MIN(${up},K${ar})))`, q: clampQ(ta.ceilQ, ta.validLow, ta.validHigh) },
-    ];
-    if (ta.tier.upper !== null) kinds.push({ label: 'Fiyat kırılma noktası Nⱼ', formula: up, q: ta.tier.upper });
+    // Aday miktar yalnız Qⱼ° kendi aralığındaysa yazılır; değilse satır boş kalır ve elenir.
+    const kinds: { label: string; formula: string; q: number | null }[] = p.integer
+      ? [
+          { label: 'Aşağı tam sayı', formula: `J${ar}`, q: ta.floorQ === null ? null : Math.max(1, ta.floorQ) },
+          { label: 'Yukarı tam sayı', formula: `K${ar}`, q: ta.ceilQ },
+        ]
+      : [{ label: 'Teorik miktar Qⱼ°', formula: `IF(I${ar}="Evet",H${ar},"")`, q: ta.inRange ? ta.Q0 : null }];
     for (const kd of kinds) {
-      const cost = costAt(p, kd.q);
+      const cost = kd.q === null ? null : costAt(p, kd.q);
+      const g = (expr: string) => `IF(C${r}="","",${expr})`;
       wsCand.getCell(r, 1).value = j;
       wsCand.getCell(r, 2).value = kd.label;
-      wsCand.getCell(r, 3).value = f(kd.formula, kd.q);
-      wsCand.getCell(r, 4).value = f(`${IN('E', j)}+${IN('D', j)}*(C${r}-${IN('B', j)})`, cost.V);
-      wsCand.getCell(r, 5).value = f(`Siparis_A1*Talep_D/C${r}`, cost.ordering);
-      wsCand.getCell(r, 6).value = f(`Ilave_A2*Talep_D/C${r}`, cost.extraLot);
-      wsCand.getCell(r, 7).value = f(`Talep_D*D${r}/C${r}`, cost.purchase);
-      wsCand.getCell(r, 8).value = f(`Oran_i*D${r}/2`, cost.holding);
-      wsCand.getCell(r, 9).value = f(`Depo_h*C${r}/2`, cost.storage);
-      wsCand.getCell(r, 10).value = f(`SUM(E${r}:I${r})`, cost.total);
+      wsCand.getCell(r, 3).value = f(kd.formula, kd.q ?? '');
+      wsCand.getCell(r, 4).value = f(g(`${IN('E', j)}+${IN('D', j)}*(C${r}-${IN('B', j)})`), cost?.V ?? '');
+      wsCand.getCell(r, 5).value = f(g(`Siparis_A1*Talep_D/C${r}`), cost?.ordering ?? '');
+      wsCand.getCell(r, 6).value = f(g(`Ilave_A2*Talep_D/C${r}`), cost?.extraLot ?? '');
+      wsCand.getCell(r, 7).value = f(g(`Talep_D*D${r}/C${r}`), cost?.purchase ?? '');
+      wsCand.getCell(r, 8).value = f(g(`Oran_i*D${r}/2`), cost?.holding ?? '');
+      wsCand.getCell(r, 9).value = f(g(`Depo_h*C${r}/2`), cost?.storage ?? '');
+      wsCand.getCell(r, 10).value = f(g(`SUM(E${r}:I${r})`), cost?.total ?? '');
       for (let c = 1; c <= 11; c++) bordered(wsCand.getCell(r, c));
       wsCand.getCell(r, 3).numFmt = qf;
       for (let c = 4; c <= 10; c++) wsCand.getCell(r, c).numFmt = mf;
@@ -273,10 +290,9 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   const cLast = r - 1;
   const Kr = `$J$${cFirst}:$J$${cLast}`;
   const Qr = `$C$${cFirst}:$C$${cLast}`;
-  const Jr = `$A$${cFirst}:$A$${cLast}`;
   const Vr = `$D$${cFirst}:$D$${cLast}`;
   for (let rr = cFirst; rr <= cLast; rr++) {
-    wsCand.getCell(rr, 11).value = f(`IF(J${rr}=MIN(${Kr}),"En düşük maliyet","")`);
+    wsCand.getCell(rr, 11).value = f(`IF(C${rr}="","Uygun çözüm aralığında olmadığı için geçerli çözüm değil.",IF(J${rr}=MIN(${Kr}),"En düşük maliyet",""))`);
   }
   // En iyi satırı vurgulamak için koşullu biçim
   wsCand.addConditionalFormatting({
@@ -285,7 +301,7 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
       {
         type: 'expression',
         priority: 1,
-        formulae: [`$J${cFirst}=MIN(${Kr})`],
+        formulae: [`AND($C${cFirst}<>"",$J${cFirst}=MIN(${Kr}))`],
         style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: C.best } }, font: { bold: true } },
       },
     ],
@@ -301,7 +317,13 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     { label: 'Önerilen sipariş miktarı Q*', formula: `INDEX(${Qr},MATCH(MIN(${Kr}),${Kr},0))`, result: best.Q, name: 'Q_yildiz', fmt: qf },
     { label: 'Yıllık toplam maliyet K(Q*)', formula: `MIN(${Kr})`, result: best.cost.total, name: 'K_yildiz', fmt: mf },
     { label: 'Bir siparişin tutarı V(Q*)', formula: `INDEX(${Vr},MATCH(MIN(${Kr}),${Kr},0))`, result: best.cost.V, name: 'V_yildiz', fmt: mf },
-    { label: 'Q*’ın düştüğü kademe aralığı (j)', formula: `INDEX(${Jr},MATCH(MIN(${Kr}),${Kr},0))`, result: best.tierJ, name: 'Kademe_yildiz', fmt: '0' },
+    {
+      label: 'Q*’ın düştüğü kademe aralığı (j)',
+      formula: `COUNTIF(Girdiler!$G$${tRow(1)}:$G$${tRow(k)},"<"&Q_yildiz)+1`,
+      result: result.bestTier.j,
+      name: 'Kademe_yildiz',
+      fmt: '0',
+    },
   ];
   for (const rr of resRows) {
     wsCand.getCell(r, 1).value = rr.label;
@@ -321,16 +343,16 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   const refQ0 = Math.sqrt((2 * p.D * p.A) / (p.i * p.tiers[0].price + p.h));
   const refRows: { label: string; formula: string; result: number; name?: string; fmt: string }[] = [
     { label: 'Teorik miktar Q°', formula: `SQRT(2*Talep_D*Toplam_A/(Oran_i*${c1}+Depo_h))`, result: refQ0, name: 'Ref_Q0', fmt: NUM_FMT },
-    { label: 'Aşağı yuvarlanmış aday', formula: `MAX(Adim_dQ,ROUND(ROUNDDOWN(Ref_Q0/Adim_dQ+1E-9,0)*Adim_dQ,6))`, result: 0, name: 'Ref_Qa', fmt: qf },
-    { label: 'Yukarı yuvarlanmış aday', formula: `MAX(Adim_dQ,ROUND(ROUNDUP(Ref_Q0/Adim_dQ-1E-9,0)*Adim_dQ,6))`, result: 0, name: 'Ref_Qb', fmt: qf },
+    { label: p.integer ? 'Aşağı tam sayı aday' : 'Aday (Q° olduğu gibi)', formula: p.integer ? 'MAX(1,ROUNDDOWN(Ref_Q0+1E-9,0))' : 'Ref_Q0', result: 0, name: 'Ref_Qa', fmt: qf },
+    { label: p.integer ? 'Yukarı tam sayı aday' : 'Aday (Q° olduğu gibi)', formula: p.integer ? 'MAX(1,ROUNDUP(Ref_Q0-1E-9,0))' : 'Ref_Q0', result: 0, name: 'Ref_Qb', fmt: qf },
     { label: 'K(aşağı aday)', formula: `Toplam_A*Talep_D/Ref_Qa+Talep_D*${c1}+Oran_i*${c1}*Ref_Qa/2+Depo_h*Ref_Qa/2`, result: 0, name: 'Ref_Ka', fmt: mf },
     { label: 'K(yukarı aday)', formula: `Toplam_A*Talep_D/Ref_Qb+Talep_D*${c1}+Oran_i*${c1}*Ref_Qb/2+Depo_h*Ref_Qb/2`, result: 0, name: 'Ref_Kb', fmt: mf },
     { label: 'İndirimsiz en iyi miktar', formula: `IF(Ref_Kb<Ref_Ka,Ref_Qb,Ref_Qa)`, result: ref.Q, name: 'Ref_Q', fmt: qf },
     { label: 'İndirimsiz yıllık toplam maliyet', formula: `MIN(Ref_Ka,Ref_Kb)`, result: ref.cost.total, name: 'Ref_K', fmt: mf },
   ];
   // Yardımcı satırların sonuçlarını programla aynı yoldan doldur
-  const refA = Math.max(p.step, Math.floor(refQ0 / p.step + 1e-9) * p.step);
-  const refB = Math.max(p.step, Math.ceil(refQ0 / p.step - 1e-9) * p.step);
+  const refA = p.integer ? Math.max(1, Math.floor(refQ0 + 1e-9)) : refQ0;
+  const refB = p.integer ? Math.max(1, Math.ceil(refQ0 - 1e-9)) : refQ0;
   const refCost = (q: number) => (p.A * p.D) / q + p.D * p.tiers[0].price + (p.i * p.tiers[0].price * q) / 2 + (p.h * q) / 2;
   refRows[1].result = refA;
   refRows[2].result = refB;
@@ -375,7 +397,7 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   s++;
   const sumRows: { label: string; formula: string; prog: number; fmt: string; unit: string }[] = [
     { label: 'Önerilen sipariş miktarı Q*', formula: 'Q_yildiz', prog: best.Q, fmt: qf, unit },
-    { label: 'Q*’ın düştüğü kademe aralığı (j)', formula: 'Kademe_yildiz', prog: best.tierJ, fmt: '0', unit: '. kademe aralığı' },
+    { label: 'Q*’ın düştüğü kademe aralığı (j)', formula: 'Kademe_yildiz', prog: result.bestTier.j, fmt: '0', unit: '. kademe aralığı' },
     { label: 'Yıllık toplam maliyet K(Q*)', formula: 'K_yildiz', prog: best.cost.total, fmt: mf, unit: `${cur}/yıl` },
     { label: 'Bir siparişin tutarı V(Q*)', formula: 'V_yildiz', prog: best.cost.V, fmt: mf, unit: cur },
     { label: 'Ortalama birim maliyet V(Q*)/Q*', formula: 'V_yildiz/Q_yildiz', prog: best.cost.avgUnitCost, fmt: '#,##0.0000', unit: `${cur}/${unit}` },
@@ -528,12 +550,6 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
 
   const buf = await wb.xlsx.writeBuffer();
   return new Uint8Array(buf as ArrayBuffer);
-}
-
-function clampQ(q: number, lo: number, hi: number | null): number {
-  if (q < lo) return lo;
-  if (hi !== null && q > hi) return hi;
-  return q;
 }
 
 function fmtPlain(n: number, decimals: number): string {

@@ -17,7 +17,7 @@ import {
   txUnit,
   unitL,
 } from '../components/common';
-import { Decision } from '../components/Decision';
+import { Decision, NOT_VALID } from '../components/Decision';
 import { Tex } from '../components/Tex';
 import { fmt, fmtMoney, fmtPrice } from '../engine/format';
 import type { Candidate, CandidateSource, Params, TierAnalysis } from '../engine/types';
@@ -27,10 +27,12 @@ import { EmptyState, StaleBanner } from './ResultsScreen';
 export const SOURCE_LABEL: Record<CandidateSource, string> = {
   asagi: 'aşağı yuvarlandı',
   yukari: 'yukarı yuvarlandı',
-  'alt-sinir': 'alt sınıra çekildi',
-  'ust-sinir': 'üst sınıra çekildi',
-  kirilma: 'fiyat kırılma noktası',
+  teorik: 'teorik miktarın kendisi',
 };
+
+/** Aday tablosunun açıklaması (ekran ve PDF raporu) */
+export const CANDIDATE_RULE =
+  'Her kademenin teorik miktarı Qⱼ° kendi aralığına düşüyorsa geçerli çözümdür; sayılabilir birimlerde aşağı ve yukarı tam sayıya yuvarlanır, ondalıklı birimlerde olduğu gibi kullanılır. Aralığına düşmeyen kademeler elenir; indirim sınırları ayrıca aday yapılmaz. Geçerli adaylar aynı K(Q) ile karşılaştırılır.';
 
 export function StepsScreen() {
   const { analysis } = useStore();
@@ -55,7 +57,7 @@ export function StepsScreen() {
             }
           />
           <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(`${cur}/sipariş`)}`} />
-          <Tex block math={`\\Delta Q = ${tx(params.step, 0, 2)}${txUnit(unit)}, \\qquad N_0 = 0, \\qquad N_{\\text{son}} = \\infty`} />
+          <Tex block math={`N_0 = 0, \\qquad N_{\\text{son}} = \\infty`} />
         </div>
       </Section>
 
@@ -75,15 +77,19 @@ export function StepsScreen() {
           <Tex block math="\frac{dK_j}{dQ} = -\frac{D\,(A + F_j)}{Q^2} + \frac{i\,c_j + h}{2} = 0" />
           <Tex block math="Q_j^{\circ} = \sqrt{\frac{2D\,(A + F_j)}{i\,c_j + h}}" />
           <p>
-            İkinci türev <Tex math="\tfrac{2D(A+F_j)}{Q^3}" /> pozitif olduğundan bu nokta kademe içindeki en düşük maliyettir. Değer kendi aralığında değilse kademedeki en iyi
-            miktar aralığın sınırındadır.
+            İkinci türev <Tex math="\tfrac{2D(A+F_j)}{Q^3}" /> pozitif olduğundan bu nokta kademe içindeki en düşük maliyettir. Değer kendi aralığına{' '}
+            <span className="nowrap">
+              (<Tex math="N_{j-1} < Q_j^{\circ} \le N_j" />)
+            </span>{' '}
+            düşmüyorsa o kademe için geçerli çözüm yoktur ve kademe karşılaştırmaya alınmaz. Artımlı indirimde fiyat kırılma
+            noktaları en düşük maliyeti veremeyeceğinden indirim sınırları ayrıca aday yapılmaz.
           </p>
         </div>
       </Section>
 
       <Section
         title="3. Aday tablosu"
-        description="Her kademede teorik miktar sipariş adımına aşağı ve yukarı yuvarlanır, kademe aralığına sınırlanır; fiyat kırılma noktaları da ayrıca hesaplanır. Ayrıntı için satıra tıklayın."
+        description={`${CANDIDATE_RULE} Ayrıntı için satıra tıklayın.`}
       >
         <CandidateTable analysis={analysis} interactive />
       </Section>
@@ -134,6 +140,26 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
         </thead>
         <tbody>
           {result.tiers.map((ta) =>
+            ta.candidates.length === 0 ? (
+              <tr key={`j${ta.tier.j}`} className="group-start excluded-row">
+                <td className="c num tier-no">{ta.tier.j}</td>
+                <td className="nowrap">
+                  <Tex math={texRange(params, ta.tier)} />
+                </td>
+                <td className="r num">{fmtPrice(ta.tier.price)}</td>
+                <td className="r num">{fmtMoney(ta.tier.Vlower)}</td>
+                <td className="nowrap">
+                  <Tex math={texV(params, ta.tier)} />
+                </td>
+                <td className="r num">{fmt(ta.Q0, 2, 2)}</td>
+                <td>
+                  <span className="status status-out">Aralık dışında</span>
+                </td>
+                <td colSpan={interactive ? 3 : 2} className="r muted">
+                  {NOT_VALID}
+                </td>
+              </tr>
+            ) : (
             ta.candidates.map((c, k) => {
               const first = k === 0;
               const isOpen = interactive && open === c.Q;
@@ -202,7 +228,8 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
                   )}
                 </Fragment>
               );
-            }),
+            })
+            ),
           )}
         </tbody>
       </table>
@@ -213,9 +240,8 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
 function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnalysis; c: Candidate; cur: string }) {
   const t = ta.tier;
   const j = t.j;
-  const ok = c.Q > t.lower && (t.upper === null || c.Q <= t.upper);
-  const rangeCheck = t.upper === null ? `${txQ(params, c.Q)} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${txQ(params, c.Q)} \\le ${txQ(params, t.upper)}`;
-  const validRange = ta.validHigh === null ? `[${txQ(params, ta.validLow)},\\ \\infty)` : `[${txQ(params, ta.validLow)},\\ ${txQ(params, ta.validHigh)}]`;
+  const q0 = tx(ta.Q0, 2, 2);
+  const rangeCheck = t.upper === null ? `${q0} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${q0} \\le ${txQ(params, t.upper)}`;
   return (
     <div className="detail">
       <div className="detail-col">
@@ -225,16 +251,15 @@ function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnaly
           block
           math={`Q_{${j}}^{\\circ} = \\sqrt{\\frac{2 \\times ${txNum(params.D)} \\times (${txNum(params.A)} + ${tx(t.F, 0, 4)})}{${txNum(params.i, 6)} \\times ${txPrice(t.price)} + ${txNum(params.h, 6)}}} = \\sqrt{\\frac{${tx(ta.numer, 0, 2)}}{${tx(ta.denom, 0, 6)}}} = ${tx(ta.Q0, 2, 2)}`}
         />
-        <h4>Yuvarlama ve sınır kontrolü</h4>
-        <Tex
-          block
-          math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\quad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}, \\quad \\text{geçerli aralık } ${validRange}`}
-        />
-        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{${ok ? 'geçerli' : 'geçersiz'}}`} />
+        <h4>Aralık kontrolü{params.integer ? ' ve yuvarlama' : ''}</h4>
+        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{kendi aralığında, geçerli çözüm}`} />
+        {params.integer && ta.floorQ !== null && ta.ceilQ !== null && (
+          <Tex block math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}`} />
+        )}
         <p className="detail-note">
-          {ta.inRange
-            ? 'Teorik miktar kendi aralığında; aşağı ve yukarı yuvarlanan iki miktar da aday.'
-            : 'Teorik miktar aralığın dışında; aday, kademenin en yakın geçerli sınırına çekildi.'}{' '}
+          {params.integer
+            ? 'Birim sayılabilir olduğundan teorik miktarın aşağı ve yukarı tam sayıları aday; ikisi aynı K(Q) ile karşılaştırılır.'
+            : 'Birim ondalıklı olabildiğinden teorik miktar olduğu gibi aday.'}{' '}
           Bu satırdaki miktar: {c.sources.map((s) => SOURCE_LABEL[s]).join(', ')}.
         </p>
       </div>

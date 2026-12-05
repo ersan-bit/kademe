@@ -27,30 +27,33 @@ export interface UnitDef {
   label: string;
   /** Seçim listesinde görünen ad */
   name: string;
-  /** Sipariş adımı (en küçük sipariş artışı) */
-  step: number;
+  /** Sayılabilir birim mi? Evetse sipariş miktarı tam sayıdır; değilse ondalıklı olabilir. */
+  integer: boolean;
   group: 'Sayılabilir' | 'Kütle' | 'Uzunluk' | 'Alan' | 'Hacim';
 }
 
-/** Hazır birim kataloğu; "ozel" (Diğer) seçildiğinde ad ve adımı kullanıcı yazar. */
+/** Hazır birim kataloğu; "ozel" (Diğer) seçildiğinde birimin adını kullanıcı yazar ve sayılabilir kabul edilir. */
 export const UNITS: UnitDef[] = [
-  { id: 'adet', label: 'adet', name: 'Adet', step: 1, group: 'Sayılabilir' },
-  { id: 'koli', label: 'koli', name: 'Koli', step: 1, group: 'Sayılabilir' },
-  { id: 'paket', label: 'paket', name: 'Paket', step: 1, group: 'Sayılabilir' },
-  { id: 'kutu', label: 'kutu', name: 'Kutu', step: 1, group: 'Sayılabilir' },
-  { id: 'palet', label: 'palet', name: 'Palet', step: 1, group: 'Sayılabilir' },
-  { id: 'rulo', label: 'rulo', name: 'Rulo', step: 1, group: 'Sayılabilir' },
-  { id: 'cift', label: 'çift', name: 'Çift', step: 1, group: 'Sayılabilir' },
-  { id: 'takim', label: 'takım', name: 'Takım', step: 1, group: 'Sayılabilir' },
-  { id: 'top', label: 'top', name: 'Top (kumaş)', step: 1, group: 'Sayılabilir' },
-  { id: 'gram', label: 'gram', name: 'Gram', step: 1, group: 'Kütle' },
-  { id: 'kg', label: 'kg', name: 'Kilogram', step: 0.01, group: 'Kütle' },
-  { id: 'ton', label: 'ton', name: 'Ton', step: 0.001, group: 'Kütle' },
-  { id: 'metre', label: 'metre', name: 'Metre', step: 0.01, group: 'Uzunluk' },
-  { id: 'm2', label: 'm²', name: 'Metrekare (m²)', step: 0.01, group: 'Alan' },
-  { id: 'litre', label: 'litre', name: 'Litre', step: 0.01, group: 'Hacim' },
-  { id: 'm3', label: 'm³', name: 'Metreküp (m³)', step: 0.001, group: 'Hacim' },
+  { id: 'adet', label: 'adet', name: 'Adet', integer: true, group: 'Sayılabilir' },
+  { id: 'koli', label: 'koli', name: 'Koli', integer: true, group: 'Sayılabilir' },
+  { id: 'paket', label: 'paket', name: 'Paket', integer: true, group: 'Sayılabilir' },
+  { id: 'kutu', label: 'kutu', name: 'Kutu', integer: true, group: 'Sayılabilir' },
+  { id: 'palet', label: 'palet', name: 'Palet', integer: true, group: 'Sayılabilir' },
+  { id: 'rulo', label: 'rulo', name: 'Rulo', integer: true, group: 'Sayılabilir' },
+  { id: 'cift', label: 'çift', name: 'Çift', integer: true, group: 'Sayılabilir' },
+  { id: 'takim', label: 'takım', name: 'Takım', integer: true, group: 'Sayılabilir' },
+  { id: 'top', label: 'top', name: 'Top (kumaş)', integer: true, group: 'Sayılabilir' },
+  { id: 'gram', label: 'gram', name: 'Gram', integer: true, group: 'Kütle' },
+  { id: 'kg', label: 'kg', name: 'Kilogram', integer: false, group: 'Kütle' },
+  { id: 'ton', label: 'ton', name: 'Ton', integer: false, group: 'Kütle' },
+  { id: 'metre', label: 'metre', name: 'Metre', integer: false, group: 'Uzunluk' },
+  { id: 'm2', label: 'm²', name: 'Metrekare (m²)', integer: false, group: 'Alan' },
+  { id: 'litre', label: 'litre', name: 'Litre', integer: false, group: 'Hacim' },
+  { id: 'm3', label: 'm³', name: 'Metreküp (m³)', integer: false, group: 'Hacim' },
 ];
+
+/** Ondalıklı (ölçülebilir) birimlerde miktarların gösterildiği en çok ondalık hane */
+export const CONTINUOUS_DECIMALS = 3;
 export const UNIT_GROUPS: UnitDef['group'][] = ['Sayılabilir', 'Kütle', 'Uzunluk', 'Alan', 'Hacim'];
 
 export const CURRENCIES: { id: Currency; label: string; name: string }[] = [
@@ -80,7 +83,7 @@ export interface TierInput {
 export interface ModelInput {
   unit: Unit;
   unitLabel: string; // birimin metinlerdeki adı (özel birimde kullanıcının yazdığı)
-  step: number; // sipariş adımı
+  integer: boolean; // sayılabilir birim: miktarlar tam sayı
   currency: Currency;
   D: number; // birim/yıl
   A1: number; // para/parti
@@ -106,8 +109,8 @@ export interface Params {
   unit: Unit;
   unitLabel: string;
   currency: Currency;
-  step: number; // sipariş adımı
-  decimals: number; // adımın ondalık hane sayısı
+  integer: boolean; // sayılabilir birim: Q tam sayıya yuvarlanır
+  decimals: number; // miktarların gösterimdeki en çok ondalık hanesi (0 veya 3)
   D: number;
   A1: number;
   A2: number;
@@ -136,11 +139,12 @@ export interface CostBreakdown {
   total: number; // K(Q)
 }
 
-export type CandidateSource = 'asagi' | 'yukari' | 'alt-sinir' | 'ust-sinir' | 'kirilma';
+/** Adayın kaynağı: Qⱼ°'ın aşağı/yukarı tam sayıya yuvarlanması ya da (ondalıklı birimde) kendisi */
+export type CandidateSource = 'asagi' | 'yukari' | 'teorik';
 
 export interface Candidate {
   Q: number;
-  tierJ: number;
+  tierJ: number; // adayı üreten kademe (Qⱼ°'ı kendi aralığında olan j)
   sources: CandidateSource[];
   cost: CostBreakdown;
   isBest: boolean;
@@ -151,13 +155,11 @@ export interface TierAnalysis {
   denom: number; // icⱼ + h
   numer: number; // 2D(A + Fⱼ)
   Q0: number; // teorik Qⱼ°
-  inRange: boolean; // Nⱼ₋₁ < Qⱼ° ≤ Nⱼ
-  validLow: number; // Nⱼ₋₁ + adım
-  validHigh: number | null; // Nⱼ
-  floorQ: number; // Qⱼ° aşağı yuvarlanmış
-  ceilQ: number; // Qⱼ° yukarı yuvarlanmış
-  candidates: Candidate[]; // bu kademenin geçerli adayları (Q'ya göre artan)
-  bestInTier: Candidate;
+  inRange: boolean; // Nⱼ₋₁ < Qⱼ° ≤ Nⱼ: geçerli (gerçekleşebilir) çözüm
+  floorQ: number | null; // sayılabilir birimde ⌊Qⱼ°⌋ (yalnız aralıktaysa)
+  ceilQ: number | null; // sayılabilir birimde ⌈Qⱼ°⌉ (yalnız aralıktaysa)
+  candidates: Candidate[]; // bu kademenin adayları; Qⱼ° aralık dışındaysa boş
+  bestInTier: Candidate | null; // Qⱼ° aralık dışındaysa null
 }
 
 export interface OptimizationResult {
@@ -165,7 +167,7 @@ export interface OptimizationResult {
   tiers: TierAnalysis[];
   candidates: Candidate[]; // tüm adaylar, Q'ya göre artan
   best: Candidate;
-  bestTier: Tier;
+  bestTier: Tier; // Q*'ın düştüğü kademe aralığı
 }
 
 export interface ReferenceComparison {

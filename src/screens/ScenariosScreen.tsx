@@ -10,11 +10,11 @@ import { analysisOf, type Analysis, type Scenario, useStore } from '../state/sto
 
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
 
-/** İki senaryo aynı birimde mi? Özel birimlerde ad ve adım da aynı olmalı. */
+/** İki senaryo aynı birimde mi? Özel birimlerde ad da aynı olmalı. */
 function sameUnit(x: Scenario, y: Scenario): boolean {
   if (x.draft.unit !== y.draft.unit) return false;
   if (x.draft.unit !== 'ozel') return true;
-  return draftUnitLabel(x.draft) === draftUnitLabel(y.draft) && x.draft.customUnitStep === y.draft.customUnitStep;
+  return draftUnitLabel(x.draft) === draftUnitLabel(y.draft);
 }
 
 export function ScenariosScreen() {
@@ -194,7 +194,7 @@ export function ScenariosScreen() {
                           {draftUnitLabel(sc.draft)} / {cur}
                         </td>
                         <td className="r num">{a ? fmt(a.params.D, 0, 2) : '—'}</td>
-                        <td className="r num">{a ? fmt(a.result.best.Q, a.params.decimals, a.params.decimals) : <span className="warn-text">geçersiz</span>}</td>
+                        <td className="r num">{a ? fmt(a.result.best.Q, 0, a.params.decimals) : <span className="warn-text">geçersiz</span>}</td>
                         <td className="r num nowrap">{a ? `${fmtMoney(a.result.best.cost.total)} ${cur}` : '—'}</td>
                         <td className="muted nowrap">{dateFmt.format(new Date(sc.savedAt))}</td>
                         <td className="r">
@@ -245,22 +245,42 @@ export function ScenariosScreen() {
   );
 }
 
+/** Senaryonun ürün kodu (baştaki ve sondaki boşluklar sayılmaz) */
+const codeOf = (x: Scenario) => x.draft.productCode.trim();
+
+/** İki senaryo aynı ürün mü? Karşılaştırma için iki ürün kodu da dolu ve birebir aynı olmalı. */
+export function sameProduct(x: Scenario, y: Scenario): boolean {
+  return codeOf(x) !== '' && codeOf(x) === codeOf(y);
+}
+
+/** Karşılaştırmayı engelleyen ürün kodu sorunu; sorun yoksa null */
+function productBlock(A: Scenario, B: Scenario): string | null {
+  const missing = [A, B].filter((x) => codeOf(x) === '').map((x) => `“${x.name}”`);
+  if (missing.length)
+    return `Karşılaştırma yapılamaz: ${missing.join(' ve ')} senaryosunun ürün kodu girilmemiş. Senaryo karşılaştırması yalnız aynı ürün için anlamlıdır; iki senaryoda da aynı ürün kodu bulunmalıdır.`;
+  if (!sameProduct(A, B))
+    return `Karşılaştırma yapılamaz: seçilen senaryolar farklı ürünlere ait (${codeOf(A)} / ${codeOf(B)}). Senaryo karşılaştırması yalnız aynı ürün için anlamlıdır; aynı ürün koduna sahip iki senaryo seçin.`;
+  return null;
+}
+
 function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map<string, Analysis | null> }) {
   const valid = scenarios.filter((sc) => analyses.get(sc.id));
   const [aId, setAId] = useState<string>('');
   const [bId, setBId] = useState<string>('');
   const sameKind = (x: Scenario, y: Scenario) => x.id !== y.id && sameUnit(x, y) && x.draft.currency === y.draft.currency;
-  // Varsayılan temel: eşi olan en eski senaryo (liste en yeniden eskiye sıralı)
-  const defaultA = [...valid].reverse().find((x) => valid.some((y) => sameKind(x, y))) ?? valid[0];
+  // Varsayılan temel: aynı üründen eşi olan en eski senaryo (liste en yeniden eskiye sıralı)
+  const oldestFirst = [...valid].reverse();
+  const defaultA =
+    oldestFirst.find((x) => valid.some((y) => sameKind(x, y) && sameProduct(x, y))) ?? oldestFirst.find((x) => valid.some((y) => sameKind(x, y))) ?? valid[0];
   const A = valid.find((x) => x.id === aId) ?? defaultA;
   const compatible = (x: Scenario) => !!A && sameKind(A, x);
-  const B = valid.find((x) => x.id === bId && compatible(x)) ?? valid.find(compatible);
+  const B = valid.find((x) => x.id === bId && compatible(x)) ?? valid.find((x) => compatible(x) && !!A && sameProduct(A, x)) ?? valid.find(compatible);
 
   if (valid.length < 2) {
     return (
       <Section title="Senaryo karşılaştırma">
         <p className="muted">
-          Karşılaştırma için aynı birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Bir analizi kaydedin, “Kopyasını düzenle” ile talebi, fiyatları veya stokta bulundurma oranını değiştirip ikinci senaryo olarak kaydedin.
+          Karşılaştırma için aynı ürün kodu, birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Bir analizi kaydedin, “Kopyasını düzenle” ile talebi, fiyatları veya stokta bulundurma oranını değiştirip ikinci senaryo olarak kaydedin.
         </p>
       </Section>
     );
@@ -268,10 +288,11 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
 
   const a = A ? analyses.get(A.id) : null;
   const b = B ? analyses.get(B.id) : null;
-  const optLabel = (x: Scenario) => `${x.name} (${draftUnitLabel(x.draft)}, ${CURRENCY_LABEL[x.draft.currency]})`;
+  const optLabel = (x: Scenario) => `${x.name} (${codeOf(x) || 'ürün kodu yok'}; ${draftUnitLabel(x.draft)}, ${CURRENCY_LABEL[x.draft.currency]})`;
+  const block = A && B ? productBlock(A, B) : null;
 
   return (
-    <Section title="Senaryo karşılaştırma" description="İki teklifi veya senaryoyu seçin: önce yönetici yorumu hangi seçeneğin neden tercih edilmesi gerektiğini anlatır, altındaki tablo bütün göstergeleri ve değişimleri verir. Yalnız aynı birim ve para birimindeki senaryolar karşılaştırılır.">
+    <Section title="Senaryo karşılaştırma" description="Aynı ürüne ait iki teklifi veya senaryoyu seçin: önce yönetici yorumu hangi seçeneğin neden tercih edilmesi gerektiğini anlatır, altındaki tablo bütün göstergeleri ve değişimleri verir. Karşılaştırma yalnız aynı ürün için anlamlıdır; bu yüzden yalnız ürün kodu aynı olan (ve aynı birim ile para birimindeki) senaryolar karşılaştırılır.">
       <div className="grid-2 compare-pick">
         <div className="field">
           <label className="field-label" htmlFor="cmpA">
@@ -303,13 +324,17 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
         </div>
       </div>
       {A && B && a && b ? (
-        <>
-          {A.draft.productCode !== B.draft.productCode && (
-            <p className="banner info">Uyarı: senaryoların ürün kodları farklı ({A.draft.productCode || '—'} / {B.draft.productCode || '—'}). Karşılaştırma aynı ürün için anlamlıdır.</p>
-          )}
-          <ManagerComment a={a} b={b} A={A} B={B} />
-          <CompareTable a={a} b={b} nameA={A.name} nameB={B.name} />
-        </>
+        block ? (
+          <div className="banner danger" role="alert">
+            <CircleAlert size={20} strokeWidth={2} aria-hidden="true" />
+            <p>{block}</p>
+          </div>
+        ) : (
+          <>
+            <ManagerComment a={a} b={b} A={A} B={B} />
+            <CompareTable a={a} b={b} nameA={A.name} nameB={B.name} />
+          </>
+        )
       ) : (
         <p className="muted">Seçilen temel senaryo ile aynı birim ve para biriminde başka senaryo yok.</p>
       )}
@@ -376,7 +401,7 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
   const cur = CURRENCY_LABEL[a.params.currency];
   const unit = a.params.unitLabel;
   const dec = a.params.decimals;
-  const q = (n: number) => fmt(n, dec, dec);
+  const q = (n: number) => fmt(n, 0, dec);
   const offer = (x: Analysis) =>
     x.params.tiers.map((t) => `${t.upper === null ? '∞' : fmt(t.upper, 0, dec)}: ${fmtPrice(t.price)}`).join(', ');
 

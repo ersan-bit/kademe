@@ -24,6 +24,9 @@ function pricingWords(analysis: Analysis, Q: number): string {
   );
 }
 
+/** Qⱼ° kendi kademe aralığına düşmediğinde gösterilen ifade */
+export const NOT_VALID = 'Uygun çözüm aralığında olmadığı için geçerli çözüm değil.';
+
 /** Karar: önerinin ne olduğunu ve nedenini sade bir dille, maddeler halinde anlatır. */
 export function Decision({ analysis, compact = false }: { analysis: Analysis; compact?: boolean }) {
   const { params, result, comparison } = analysis;
@@ -33,7 +36,7 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
   const t = result.bestTier;
   const c = best.cost;
 
-  const tierBests = result.tiers.map((ta) => ta.bestInTier);
+  const tierBests = result.tiers.map((ta) => ta.bestInTier).filter((x): x is NonNullable<typeof x> => x !== null);
   const runner = tierBests.filter((x) => x.tierJ !== best.tierJ).sort((a, b) => a.cost.total - b.cost.total)[0];
   const ref = comparison.reference.best;
   const purchaseShare = c.purchase / c.total;
@@ -52,7 +55,9 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
           <h3>Neden bu miktar?</h3>
           <ul className="reasons">
             <li>
-              Geçerli {result.candidates.length} sipariş miktarı karşılaştırıldı. En düşük yıllık toplam maliyet{' '}
+              {result.candidates.length === 1
+                ? 'Kendi kademe aralığına düşen tek geçerli sipariş miktarı bu. Yıllık toplam maliyet'
+                : `Kendi kademe aralığına düşen ${result.candidates.length} geçerli sipariş miktarı karşılaştırıldı. En düşük yıllık toplam maliyet`}{' '}
               <strong>
                 {fmtMoney(c.total)} {cur}
               </strong>{' '}
@@ -131,15 +136,23 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
               <tbody>
                 {result.tiers.map((ta) => {
                   const b = ta.bestInTier;
-                  const isBest = b.isBest;
+                  const isBest = !!b?.isBest;
                   return (
                     <tr key={ta.tier.j} className={isBest ? 'best-row' : ''}>
                       <td className="c num">{ta.tier.j}</td>
                       <td>{rangeText(params, ta.tier)}</td>
                       <td className="r num">{fmtPrice(ta.tier.price)}</td>
-                      <td className="r num">{fmtQ(params, b.Q)}</td>
-                      <td className="r num">{fmtMoney(b.cost.total)}</td>
-                      <td className="r num">{isBest ? 'Önerilen' : `+${fmtMoney(b.cost.total - c.total)}`}</td>
+                      {b ? (
+                        <>
+                          <td className="r num">{fmtQ(params, b.Q)}</td>
+                          <td className="r num">{fmtMoney(b.cost.total)}</td>
+                          <td className="r num">{isBest ? 'Önerilen' : `+${fmtMoney(b.cost.total - c.total)}`}</td>
+                        </>
+                      ) : (
+                        <td className="r muted" colSpan={3}>
+                          {NOT_VALID}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

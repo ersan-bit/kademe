@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Database, Download, FileText, Palette, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
 import { CurrencySelect, Segmented, UnitSelect } from '../components/Field';
-import { CUSTOM_UNIT_MAX, draftStep } from '../engine/validate';
+import { CUSTOM_UNIT_MAX } from '../engine/validate';
 import { fmt } from '../engine/format';
 import { backupFileName, saveBytes } from '../state/report';
 import { resetSettings, sanitizeSettings, updateSettings, useSettings, type SidebarStart } from '../state/settings';
@@ -57,8 +57,6 @@ export function SettingsScreen() {
   const [withSettings, setWithSettings] = useState(true);
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(0);
-
-  const customStepOk = settings.defaultUnit !== 'ozel' || draftStep({ unit: 'ozel', customUnitStep: settings.defaultCustomUnitStep }) !== null;
 
   const doBackup = async () => {
     const data: Backup = { app: 'KADEME', format: 1, exportedAt: new Date().toISOString(), scenarios: store.scenarios, settings };
@@ -175,22 +173,6 @@ export function SettingsScreen() {
                     onChange={(e) => updateSettings({ defaultCustomUnitLabel: e.target.value })}
                   />
                 </div>
-              </div>
-              <div className={`field ${customStepOk ? '' : 'has-error'}`}>
-                <label className="field-label" htmlFor="defCustomStep">
-                  Sipariş adımı
-                </label>
-                <div className="input-wrap">
-                  <input
-                    id="defCustomStep"
-                    className="num"
-                    inputMode="decimal"
-                    value={settings.defaultCustomUnitStep}
-                    placeholder="1"
-                    onChange={(e) => updateSettings({ defaultCustomUnitStep: e.target.value })}
-                  />
-                </div>
-                {!customStepOk && <p className="field-error">Sıfırdan büyük, en çok 4 ondalık haneli bir sayı giriniz (ör. 1 veya 0,5).</p>}
               </div>
             </div>
           )}

@@ -3,8 +3,8 @@ import { FilePlus2 } from 'lucide-react';
 import { tx, txUnit } from '../components/common';
 import { CurrencySelect, Field, Segmented, UnitSelect } from '../components/Field';
 import { Tex } from '../components/Tex';
-import { fmt, parseTrNumber } from '../engine/format';
-import { CUSTOM_UNIT_MAX, draftCurrencyLabel, draftStep, draftUnitLabel, type AnalysisDraft, type FieldKey } from '../engine/validate';
+import { parseTrNumber } from '../engine/format';
+import { CUSTOM_UNIT_MAX, draftCurrencyLabel, draftInteger, draftUnitLabel, type AnalysisDraft, type FieldKey } from '../engine/validate';
 import { useStore } from '../state/store';
 
 function FormSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
@@ -24,7 +24,7 @@ export function AnalysisScreen() {
   const [confirmNew, setConfirmNew] = useState(false);
   const cur = draftCurrencyLabel(draft);
   const unit = draftUnitLabel(draft);
-  const step = draftStep(draft);
+  const integer = draftInteger(draft);
 
   const set = <K extends keyof AnalysisDraft>(k: K, v: AnalysisDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const err = (k: FieldKey) => {
@@ -76,9 +76,11 @@ export function AnalysisScreen() {
               </label>
               <UnitSelect id="unitSel" value={draft.unit} onChange={(v) => set('unit', v)} />
               <p className="field-hint">
-                {step !== null
-                  ? `Sipariş miktarı ${fmt(step, 0, 4)} ${unit} adımlarla artar. Kademe sınırları da bu adıma uymalıdır.`
-                  : 'Özel birimin adını ve sipariş adımını aşağıya yazın.'}
+                {draft.unit === 'ozel'
+                  ? 'Birimin adını aşağıya yazın. Sipariş miktarı ve kademe sınırları tam sayı olur.'
+                  : integer
+                    ? `Sayılabilir birim: sipariş miktarı ve kademe sınırları tam sayı ${unit} olur.`
+                    : `Ölçülebilir birim: sipariş miktarı ve kademe sınırları ondalıklı olabilir.`}
               </p>
             </div>
             <div className="field">
@@ -100,17 +102,6 @@ export function AnalysisScreen() {
                 error={err('customUnitLabel')}
                 placeholder="Örneğin bidon"
                 hint={`Raporlarda ve tablolarda bu ad kullanılır (en çok ${CUSTOM_UNIT_MAX} karakter).`}
-              />
-              <Field
-                id="customUnitStep"
-                label="Sipariş adımı"
-                symbol="\Delta Q"
-                unit={draft.customUnitLabel.trim() || 'birim'}
-                value={draft.customUnitStep}
-                onChange={(v) => set('customUnitStep', v)}
-                error={err('customUnitStep')}
-                placeholder="1"
-                hint="Siparişin en küçük artışı: tam sayılı birimler için 1, yarım birim alınabiliyorsa 0,5 gibi."
               />
             </div>
           )}

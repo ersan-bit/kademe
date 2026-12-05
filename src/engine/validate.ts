@@ -2,7 +2,7 @@
 
 import type { Currency, HPeriod, ModelInput, TierInput, Unit } from './types';
 import { CURRENCY_LABEL, unitDef } from './types';
-import { isOnStep, stepDecimals } from './engine';
+import { isWhole } from './engine';
 import { fmt, parseTrNumber } from './format';
 
 export interface TierDraft {
@@ -16,9 +16,8 @@ export interface AnalysisDraft {
   productName: string;
   productCode: string;
   unit: Unit;
-  /** Yalnız unit = 'ozel' iken: birimin adı ve sipariş adımı */
+  /** Yalnız unit = 'ozel' iken: birimin adı (özel birim sayılabilir kabul edilir) */
   customUnitLabel: string;
-  customUnitStep: string;
   currency: Currency;
   D: string;
   A1: string;
@@ -29,7 +28,7 @@ export interface AnalysisDraft {
   tiers: TierDraft[];
 }
 
-export type FieldKey = 'D' | 'A1' | 'A2' | 'i' | 'h' | 'customUnitLabel' | 'customUnitStep';
+export type FieldKey = 'D' | 'A1' | 'A2' | 'i' | 'h' | 'customUnitLabel';
 
 export interface ValidationResult {
   ok: boolean;
@@ -49,12 +48,11 @@ export function newTierId(): string {
 export interface DraftDefaults {
   unit: Unit;
   customUnitLabel: string;
-  customUnitStep: string;
   currency: Currency;
   hPeriod: HPeriod;
 }
 
-export const BUILTIN_DEFAULTS: DraftDefaults = { unit: 'adet', customUnitLabel: '', customUnitStep: '1', currency: 'TRY', hPeriod: 'yillik' };
+export const BUILTIN_DEFAULTS: DraftDefaults = { unit: 'adet', customUnitLabel: '', currency: 'TRY', hPeriod: 'yillik' };
 
 export function emptyDraft(defaults: DraftDefaults = BUILTIN_DEFAULTS): AnalysisDraft {
   return {
@@ -62,7 +60,6 @@ export function emptyDraft(defaults: DraftDefaults = BUILTIN_DEFAULTS): Analysis
     productCode: '',
     unit: defaults.unit,
     customUnitLabel: defaults.customUnitLabel,
-    customUnitStep: defaults.customUnitStep,
     currency: defaults.currency,
     D: '',
     A1: '',
@@ -97,7 +94,6 @@ export function normalizeDraft(raw: unknown): AnalysisDraft {
     productCode: str(d.productCode, ''),
     unit,
     customUnitLabel: str(d.customUnitLabel, ''),
-    customUnitStep: str(d.customUnitStep, '1'),
     currency,
     D: str(d.D, ''),
     A1: str(d.A1, ''),
@@ -118,12 +114,10 @@ export function draftUnitLabel(d: Pick<AnalysisDraft, 'unit' | 'customUnitLabel'
 /** Özel birim adındaki karakter sınırı */
 export const CUSTOM_UNIT_MAX = 16;
 
-/** Taslağın sipariş adımı; özel birimde adım geçersizse null */
-export function draftStep(d: Pick<AnalysisDraft, 'unit' | 'customUnitStep'>): number | null {
-  if (d.unit !== 'ozel') return unitDef(d.unit)?.step ?? 1;
-  const v = parseTrNumber(d.customUnitStep);
-  if (v === null || Number.isNaN(v) || !(v > 0) || stepDecimals(v) > 4) return null;
-  return v;
+/** Taslağın birimi sayılabilir mi (miktarlar tam sayı)? Özel birim sayılabilir kabul edilir. */
+export function draftInteger(d: Pick<AnalysisDraft, 'unit'>): boolean {
+  if (d.unit === 'ozel') return true;
+  return unitDef(d.unit)?.integer ?? true;
 }
 
 /** Taslağın para birimi kısaltması */
@@ -145,25 +139,12 @@ function numField(
 export function validateDraft(d: AnalysisDraft): ValidationResult {
   const fieldErrors: ValidationResult['fieldErrors'] = {};
   const generalErrors: string[] = [];
-  const stepOrNull = draftStep(d);
-  // Adım geçersizken sınır kontrolleri 1'e göre yapılmaz; yalnız birim alanı hata verir.
-  const step = stepOrNull ?? 0;
+  const integer = draftInteger(d);
   const unitLabel = draftUnitLabel(d);
   if (d.unit === 'ozel') {
     const lbl = d.customUnitLabel.trim();
     if (!lbl) fieldErrors.customUnitLabel = 'Birimin adını yazınız (ör. bidon).';
     else if (lbl.length > CUSTOM_UNIT_MAX) fieldErrors.customUnitLabel = `Birim adı en çok ${CUSTOM_UNIT_MAX} karakter olabilir.`;
-    if (stepOrNull === null) {
-      const v = parseTrNumber(d.customUnitStep);
-      fieldErrors.customUnitStep =
-        v === null
-          ? 'Sipariş adımını giriniz (ör. 1 veya 0,5).'
-          : Number.isNaN(v)
-            ? 'Geçerli bir sayı giriniz.'
-            : !(v > 0)
-              ? 'Sipariş adımı sıfırdan büyük olmalı.'
-              : 'Sipariş adımı en çok 4 ondalık haneli olabilir.';
-    }
   }
 
   const D = numField(d.D, 'Yıllık gereksinim (D)', 'positive');
@@ -202,8 +183,8 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
       if (u === null) err.upper = 'Kümülatif üst sınırı (Nⱼ) giriniz.';
       else if (Number.isNaN(u)) err.upper = 'Geçerli bir sayı giriniz.';
       else if (!(u > 0)) err.upper = 'Üst sınır sıfırdan büyük olmalı.';
-      else if (step > 0 && !isOnStep(u, step))
-        err.upper = `Üst sınır sipariş adımına (${fmt(step, 0, 4)} ${unitLabel}) uymalı.`;
+      else if (integer && !isWhole(u))
+        err.upper = `${unitLabel} sayılabilir bir birim; üst sınır tam sayı olmalı.`;
       else if (u <= prevUpper + 1e-9)
         err.upper = `Üst sınır bir önceki sınırdan (${fmt(prevUpper, 0, 2)}) büyük olmalı.`;
       else upper = u;
@@ -242,7 +223,7 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
     ? {
         unit: d.unit,
         unitLabel,
-        step,
+        integer,
         currency: d.currency,
         D: D.value as number,
         A1: A1.value as number,

@@ -5,7 +5,7 @@ import { allocation } from '../engine/engine';
 import { fmt, fmtPrice, getMoneyDigits } from '../engine/format';
 import type { AnalysisDraft } from '../engine/validate';
 
-/** KADEME logosu: azalan fiyat basamakları, seçilen kademe vurgulu */
+/** KADEME logosu: azalan fiyat basamakları */
 export function Logo({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="logo-mark">
@@ -20,8 +20,8 @@ export function Logo({ size = 30 }: { size?: number }) {
 export const cur = (p: { currency: Params['currency'] }) => CURRENCY_LABEL[p.currency];
 export const unitL = (p: { unitLabel: string }) => p.unitLabel;
 
-/** Q miktarını birimin adım hassasiyetinde biçimlendirir */
-export const fmtQ = (p: Params, q: number) => fmt(q, p.decimals, p.decimals);
+/** Q miktarını biçimlendirir: sayılabilir birimde tam sayı, ondalıklı birimde en çok 3 hane */
+export const fmtQ = (p: Params, q: number) => fmt(q, 0, p.decimals);
 
 export function rangeText(p: Params | { decimals: number }, t: Tier): string {
   const d = p.decimals;
@@ -33,7 +33,7 @@ export function rangeText(p: Params | { decimals: number }, t: Tier): string {
 // virgülün noktalama boşluğu almaması için {,} kullanılır.
 
 export const tx = (n: number, min = 0, max = min) => fmt(n, min, max).replace(/−/g, '-').replace(/,/g, '{,}');
-export const txQ = (p: Params, q: number) => tx(q, p.decimals, p.decimals);
+export const txQ = (p: Params, q: number) => tx(q, 0, p.decimals);
 export const txMoney = (n: number) => tx(n, getMoneyDigits(), getMoneyDigits());
 export const txPrice = (n: number) => tx(n, 2, 4);
 export const txNum = (n: number, max = 4) => tx(n, 0, max);

@@ -205,11 +205,12 @@ export function HelpScreen() {
           <p>Bu ekranda ürünü ve maliyetleri tanımlarsınız. Sayıları Türkçe yazabilirsiniz: binlik için nokta, ondalık için virgül (ör. 1.250,50). Alandan çıkınca sayı otomatik biçimlenir.</p>
           <Steps>
             <li>
-              <strong>Ürün adı ve kodu</strong>: raporlarda ve senaryo listesinde görünür; hesabı etkilemez.
+              <strong>Ürün adı ve kodu</strong>: raporlarda ve senaryo listesinde görünür; hesabı etkilemez. Senaryoları karşılaştırmak istiyorsanız ürün kodunu mutlaka
+              girin: karşılaştırma yalnız ürün kodu aynı olan senaryolar arasında yapılır.
             </li>
             <li>
-              <strong>Birim</strong>: ürünü hangi birimle sipariş ettiğiniz (adet, koli, kg, ton, litre, m² …). Listede yoksa “Diğer”i seçip birimin adını ve <em>sipariş adımını</em> yazın.
-              Sipariş adımı, sipariş miktarının en küçük artışıdır: tam sayılı birimlerde 1, yarım birim alınabiliyorsa 0,5 gibi.
+              <strong>Birim</strong>: ürünü hangi birimle sipariş ettiğiniz (adet, koli, kg, ton, litre, m² …). Listede yoksa “Diğer”i seçip birimin adını yazın. Adet, koli,
+              paket gibi sayılabilir birimlerde ve “Diğer”de sipariş miktarı tam sayıdır; kg, ton, metre, m², litre ve m³ gibi ölçülebilir birimlerde ondalıklı olabilir.
             </li>
             <li>
               <strong>Para birimi</strong>: bütün tutar ve fiyatlar bu para biriminde girilir. Program kur çevirmez.
@@ -260,7 +261,7 @@ export function HelpScreen() {
             “Üst sınır yok”, fiyat 44.
           </p>
           <Tip kind="warn">
-            Kurallar: sınırlar sipariş adımına uymalı ve her satırda büyümeli; bir kademenin fiyatı bir öncekinden yüksek olamaz. Kural bozulursa satır kırmızı olur ve altında nedeni yazar.
+            Kurallar: sınırlar her satırda büyümeli (sayılabilir birimlerde tam sayı olmalı); bir kademenin fiyatı bir öncekinden yüksek olamaz. Kural bozulursa satır kırmızı olur ve altında nedeni yazar.
           </Tip>
           <p>
             Ekranın altındaki <strong>Sipariş önizlemesi</strong>’ne bir miktar yazarak bu miktarın kademelere nasıl dağıldığını, siparişin toplam tutarını ve yıllık toplam maliyetini
@@ -327,9 +328,10 @@ export function HelpScreen() {
               Her kademe için teorik miktar <Tex math="Q_j^{\circ}" /> bulunur. Bu değer o kademenin fiyat yapısıyla maliyeti en düşük yapan miktardır.
             </li>
             <li>
-              <strong>Aday tablosu</strong>: teorik miktar ondalıklı çıkabilir (ör. 734,6); sipariş ise adım adım verilir (adet için 1’er). Bu yüzden değer bir alt ve bir üst geçerli miktara
-              yuvarlanır (734 ve 735) ve ikisinin maliyeti hesaplanır. Teorik miktar kendi kademesinin aralığı dışında kalırsa o kademede en yakın geçerli sınır aday olur. Kırılma noktaları da
-              ayrıca hesaplanıp listeye eklenir. Bütün adaylar aynı <Tex math="K(Q)" /> formülüyle karşılaştırılır; en düşüğü önerilir.
+              <strong>Aday tablosu</strong>: her kademenin teorik miktarı <Tex math="Q_j^{\circ}" /> önce kendi aralığına düşüyor mu diye kontrol edilir. Düşmüyorsa o kademe
+              için “Uygun çözüm aralığında olmadığı için geçerli çözüm değil.” yazar ve kademe elenir; indirim sınırları ayrıca aday yapılmaz. Aralığa düşen teorik miktar
+              sayılabilir birimlerde ondalıklı çıkabilir (ör. 734,6); sipariş tam sayı olacağından bir alt ve bir üst tam sayı (734 ve 735) aday olur. Ölçülebilir birimlerde
+              (kg, ton, litre …) teorik miktar olduğu gibi kullanılır. Bütün adaylar aynı <Tex math="K(Q)" /> formülüyle karşılaştırılır; en düşüğü önerilir.
             </li>
             <li>Bir satıra tıklayınca o adayın bütün ara hesapları açılır.</li>
           </Steps>
@@ -357,7 +359,8 @@ export function HelpScreen() {
               Silme geri alınamaz; önemli senaryolar için önce Ayarlar’dan yedek alın.
             </li>
             <li>
-              <strong>Karşılaştır</strong>: aynı birim ve para birimindeki iki senaryoyu seçin. Önce <strong>yönetici yorumu</strong> çıkar: hangi seçeneğin neden tercih edilmesi
+              <strong>Karşılaştır</strong>: aynı ürüne ait (ürün kodu aynı), aynı birim ve para birimindeki iki senaryoyu seçin. Farklı ürünler karşılaştırılamaz: ürün kodları
+              farklıysa veya girilmemişse kırmızı bir uyarı çıkar ve karşılaştırma yapılmaz. Aynı ürün seçildiğinde önce <strong>yönetici yorumu</strong> çıkar: hangi seçeneğin neden tercih edilmesi
               gerektiğini, farkın hangi maliyet kaleminden geldiğini, sipariş, stok ve nakde etkisini ve dikkat edilmesi gerekenleri anlatır. Altındaki tablo bütün göstergeleri ve
               değişimleri verir: yeşil iyileşme, kırmızı kötüleşmedir.
             </li>
@@ -464,8 +467,8 @@ export function HelpScreen() {
             <dd>Stok tutmanın hiçbir maliyeti olmazsa en iyi çözüm sonsuz büyük sipariştir ve model anlamını yitirir. Stokta bulundurma oranını veya depolama maliyetini girin.</dd>
           </div>
           <div>
-            <dt>“Üst sınır sipariş adımına uymalı” hatası</dt>
-            <dd>Örneğin birim adet (adım 1) iken 500,5 gibi ondalıklı bir sınır girilemez. Sınırı adımın katı olacak şekilde düzeltin veya birimi değiştirin.</dd>
+            <dt>“Üst sınır tam sayı olmalı” hatası</dt>
+            <dd>Adet, koli gibi sayılabilir birimlerde 500,5 gibi ondalıklı bir sınır girilemez. Sınırı tam sayı yapın veya ölçülebilir bir birim (kg, litre …) seçin.</dd>
           </div>
           <div>
             <dt>Verilerim nerede saklanıyor?</dt>
@@ -473,7 +476,10 @@ export function HelpScreen() {
           </div>
           <div>
             <dt>İki senaryo neden karşılaştırma listesinde çıkmıyor?</dt>
-            <dd>Karşılaştırma yalnız aynı birim ve para birimindeki, hesaplanabilen (hatasız) senaryolar arasında yapılır.</dd>
+            <dd>
+              Karşılaştırma yalnız aynı birim ve para birimindeki, hesaplanabilen (hatasız) senaryolar arasında yapılır. Ayrıca iki senaryonun ürün kodu aynı olmalıdır; farklı
+              ürünlerin teklifleri karşılaştırılmaz.
+            </dd>
           </div>
         </dl>
       ),

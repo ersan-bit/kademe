@@ -58,7 +58,7 @@ function ChartTip({ active, payload, kind, unit, cur, dec }: TipProps) {
   return (
     <div className="chart-tip">
       <div>
-        Q = <strong>{fmt(p.Q, dec, dec)}</strong> {unit}
+        Q = <strong>{fmt(p.Q, 0, dec)}</strong> {unit}
       </div>
       <div>
         {kind}(Q) = <strong>{fmt(val, 2, 2)}</strong> {cur}

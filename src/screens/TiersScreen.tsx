@@ -2,17 +2,18 @@ import { useMemo, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Section, tx, txMoney, txUnit } from '../components/common';
 import { Tex } from '../components/Tex';
-import { allocation, buildParams, costAt, isOnStep, purchaseValue, stepDecimals } from '../engine/engine';
+import { allocation, buildParams, costAt, isWhole, purchaseValue } from '../engine/engine';
+import { CONTINUOUS_DECIMALS } from '../engine/types';
 import { fmt, fmtMoney, fmtPrice, parseTrNumber, toInputString } from '../engine/format';
-import { draftCurrencyLabel, draftStep, draftUnitLabel, newTierId, type TierDraft } from '../engine/validate';
+import { draftCurrencyLabel, draftInteger, draftUnitLabel, newTierId, type TierDraft } from '../engine/validate';
 import { useStore } from '../state/store';
 
 export function TiersScreen() {
   const { draft, setDraft, validation, showErrors, calculate, go } = useStore();
   const cur = draftCurrencyLabel(draft);
   const unit = draftUnitLabel(draft);
-  const step = draftStep(draft) ?? 1;
-  const dec = stepDecimals(step);
+  const integer = draftInteger(draft);
+  const dec = integer ? 0 : CONTINUOUS_DECIMALS;
 
   const updateTier = (idx: number, patch: Partial<TierDraft>) =>
     setDraft((d) => ({ ...d, tiers: d.tiers.map((t, k) => (k === idx ? { ...t, ...patch } : t)) }));
@@ -199,7 +200,7 @@ export function TiersScreen() {
         {/* Kurallar ve hatalar aynı alanı paylaşır; satırlar yazarken büyüyüp küçülmez. */}
         <div className="field-msg table-note">
           <p className="field-hint" aria-hidden={tierMessages.length > 0} style={tierMessages.length ? { visibility: 'hidden' } : undefined}>
-            Sınırlar {fmt(step, 0, 4)} {unit} adımına uymalı ve her kademede büyümelidir. Fiyat bir sonraki kademede yükselemez. Tek fiyatlı bir teklif için yalnızca bir “Üst
+            Sınırlar {integer ? `tam sayı ${unit} olmalı ve ` : ''}her kademede büyümelidir. Fiyat bir sonraki kademede yükselemez. Tek fiyatlı bir teklif için yalnızca bir “Üst
             sınır yok” kademesi bırakın.
           </p>
           {tierMessages.length > 0 && (
@@ -236,8 +237,8 @@ function OrderPreview() {
   const [qRaw, setQRaw] = useState('');
   const cur = draftCurrencyLabel(draft);
   const unit = draftUnitLabel(draft);
-  const step = draftStep(draft) ?? 1;
-  const dec = stepDecimals(step);
+  const integer = draftInteger(draft);
+  const dec = integer ? 0 : CONTINUOUS_DECIMALS;
 
   const valid = validation.ok && validation.input ? buildParams(validation.input) : null;
   // Kademelerde geçici bir hata olduğunda tablo kaybolmasın: son geçerli kademeler soluk gösterilir.
@@ -249,7 +250,7 @@ function OrderPreview() {
   if (qRaw.trim() !== '') {
     if (q === null || Number.isNaN(q)) qErr = 'Geçerli bir miktar girin.';
     else if (!(q > 0)) qErr = 'Miktar sıfırdan büyük olmalı.';
-    else if (!isOnStep(q, step)) qErr = `Miktar ${fmt(step, 0, 4)} ${unit} adımına uymalı.`;
+    else if (integer && !isWhole(q)) qErr = `${unit} sayılabilir bir birim; miktar tam sayı olmalı.`;
   }
   const ready = valid && q !== null && !Number.isNaN(q) && !qErr && qRaw.trim() !== '';
   const rows = ready ? allocation(valid, q) : [];
