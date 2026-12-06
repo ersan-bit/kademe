@@ -19,7 +19,8 @@ export type Unit =
   | 'm3'
   | 'ozel';
 export type Currency = 'TRY' | 'USD' | 'EUR' | 'GBP' | 'CHF' | 'JPY' | 'CNY';
-export type HPeriod = 'aylik' | 'yillik';
+/** Stok bulundurma maliyetinin hesaplandığı stok düzeyi: ortalama stok Ī = Q/2 veya en büyük stok I_enb = Q */
+export type StockBasis = 'ortalama' | 'enb';
 
 export interface UnitDef {
   id: Exclude<Unit, 'ozel'>;
@@ -89,8 +90,7 @@ export interface ModelInput {
   A1: number; // para/parti
   A2: number; // para/parti
   iPercent: number; // %/yıl
-  h: number; // girilen değer
-  hPeriod: HPeriod; // h aylık mı yıllık mı girildi
+  stockBasis: StockBasis; // stok maliyetinin hesaplandığı stok düzeyi
   tiers: TierInput[];
 }
 
@@ -101,7 +101,7 @@ export interface Tier {
   upper: number | null; // Nⱼ (null = ∞)
   price: number; // cⱼ
   Vlower: number; // V(Nⱼ₋₁)
-  F: number; // Fⱼ = V(Nⱼ₋₁) − cⱼ·Nⱼ₋₁
+  F: number; // V(Nⱼ₋₁) − cⱼ·Nⱼ₋₁ (yalnız kod içi yardımcı değişken; arayüzde açık yazılır)
 }
 
 /** Hesaba hazır parametreler (yıllık ve ondalık) */
@@ -117,9 +117,7 @@ export interface Params {
   A: number; // A₁ + A₂
   i: number; // ondalık
   iPercent: number;
-  h: number; // yıllık
-  hEntered: number;
-  hPeriod: HPeriod;
+  stockBasis: StockBasis;
   tiers: Tier[];
 }
 
@@ -129,22 +127,22 @@ export interface CostBreakdown {
   tierJ: number;
   V: number; // V(Q)
   avgUnitCost: number; // c̄(Q) = V(Q)/Q
+  hQ: number; // h(Q) = i·c̄(Q) = i·V(Q)/Q (yıllık birim stok bulundurma maliyeti)
   ordersPerYear: number; // D/Q
-  avgStock: number; // Q/2
+  stock: number; // stok maliyetinin hesaplandığı stok düzeyi: Ī = Q/2 veya I_enb = Q
   ordering: number; // A₁D/Q
   extraLot: number; // A₂D/Q
   purchase: number; // D·V(Q)/Q
-  holding: number; // i·V(Q)/2
-  storage: number; // h·Q/2
+  holding: number; // h(Q)·Ī = i·V(Q)/2 veya h(Q)·I_enb = i·V(Q)
   total: number; // K(Q)
 }
 
-/** Adayın kaynağı: Qⱼ°'ın aşağı/yukarı tam sayıya yuvarlanması ya da (ondalıklı birimde) kendisi */
+/** Adayın kaynağı: Qⱼ⁰'ın aşağı/yukarı tam sayıya yuvarlanması ya da (ondalıklı birimde) kendisi */
 export type CandidateSource = 'asagi' | 'yukari' | 'teorik';
 
 export interface Candidate {
   Q: number;
-  tierJ: number; // adayı üreten kademe (Qⱼ°'ı kendi aralığında olan j)
+  tierJ: number; // adayı üreten kademe (Qⱼ⁰'ı kendi aralığında olan j)
   sources: CandidateSource[];
   cost: CostBreakdown;
   isBest: boolean;
@@ -152,14 +150,14 @@ export interface Candidate {
 
 export interface TierAnalysis {
   tier: Tier;
-  denom: number; // icⱼ + h
-  numer: number; // 2D(A + Fⱼ)
-  Q0: number; // teorik Qⱼ°
-  inRange: boolean; // Nⱼ₋₁ < Qⱼ° ≤ Nⱼ: geçerli (gerçekleşebilir) çözüm
-  floorQ: number | null; // sayılabilir birimde ⌊Qⱼ°⌋ (yalnız aralıktaysa)
-  ceilQ: number | null; // sayılabilir birimde ⌈Qⱼ°⌉ (yalnız aralıktaysa)
-  candidates: Candidate[]; // bu kademenin adayları; Qⱼ° aralık dışındaysa boş
-  bestInTier: Candidate | null; // Qⱼ° aralık dışındaysa null
+  denom: number; // icⱼ
+  numer: number; // ortalama stokta 2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁], en büyük stokta D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]
+  Q0: number; // teorik Qⱼ⁰
+  inRange: boolean; // Nⱼ₋₁ < Qⱼ⁰ ≤ Nⱼ: geçerli (gerçekleşebilir) çözüm
+  floorQ: number | null; // sayılabilir birimde ⌊Qⱼ⁰⌋ (yalnız aralıktaysa)
+  ceilQ: number | null; // sayılabilir birimde ⌈Qⱼ⁰⌉ (yalnız aralıktaysa)
+  candidates: Candidate[]; // bu kademenin adayları; Qⱼ⁰ aralık dışındaysa boş
+  bestInTier: Candidate | null; // Qⱼ⁰ aralık dışındaysa null
 }
 
 export interface OptimizationResult {

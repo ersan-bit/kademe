@@ -7,6 +7,8 @@ import { examplePackaging } from './examples';
 import { normalizeDraft, validateDraft, type AnalysisDraft } from './validate';
 import { analysisOf } from '../state/store';
 import { buildWorkbook } from '../excel/workbook';
+import { costItems, kFormula, texCostSubst, texHolding, texStockLevel } from '../components/common';
+import { COMMON_FORMULAS, methodFormulas, texTierQ0 } from '../components/ModelFormulas';
 
 const side = (name: string, d: AnalysisDraft): Side => {
   const a = analysisOf(d);
@@ -47,9 +49,42 @@ describe('LaTeX kaçış hataları (ör. "\\bar" yerine "\\\\bar")', () => {
   });
 
   it('karşılaştırma tablosundaki formüller KaTeX ile hatasız çizilir', () => {
-    for (const m of ['\\bar{c}(Q^*)', 'K_{\\text{ref}}', 'K_{\\text{ref}} - K(Q^*)', 'N_j : c_j', 'D/Q^*', 'Q^*/2']) {
+    for (const m of ['\\bar{c}(Q^*)', 'K_{\\text{ref}}', 'K_{\\text{ref}} - K(Q^*)', 'N_j : c_j', 'D/Q^*', 'h(Q^*)', '\\bar I = \\tfrac{Q^*}{2}', 'I_{enb} = Q^*']) {
       expect(() => katex.renderToString(m, { throwOnError: true })).not.toThrow();
     }
+  });
+
+  it('iki yöntemin bütün model formülleri ve sayısal yerine koymaları KaTeX ile hatasız çizilir', () => {
+    for (const basis of ['ortalama', 'enb'] as const) {
+      const a = analysisOf({ ...examplePackaging(), stockBasis: basis })!;
+      const p = a.params;
+      const all = [
+        ...COMMON_FORMULAS,
+        ...methodFormulas(p).map((f) => f.tex),
+        kFormula(p),
+        texHolding(p),
+        texStockLevel(p),
+        ...costItems(p).map((it) => `${it.tex} = ${texCostSubst(p, a.result.best.cost, it.key)}`),
+        ...a.result.tiers.flatMap((ta) => texTierQ0(p, ta)),
+      ];
+      for (const m of all) expect(() => katex.renderToString(m, { throwOnError: true }), m).not.toThrow();
+      // Kullanıcıya gösterilen formüllerde F_j notasyonu yok; Qⱼ⁰ üst simge sıfırla yazılır
+      for (const m of all) {
+        expect(m).not.toMatch(/F_/);
+        expect(m).not.toMatch(/\\circ/);
+      }
+    }
+  });
+
+  it('formüllerdeki stok terimi seçilen yönteme uyar', () => {
+    const avg = analysisOf(examplePackaging())!.params;
+    const enb = analysisOf({ ...examplePackaging(), stockBasis: 'enb' })!.params;
+    expect(kFormula(avg)).toContain('\\dfrac{i\\,V(Q)}{2}');
+    expect(kFormula(enb)).not.toContain('{2}');
+    expect(methodFormulas(avg).find((f) => f.label.startsWith('Teorik'))!.tex).toContain('2D');
+    expect(methodFormulas(enb).find((f) => f.label.startsWith('Teorik'))!.tex).not.toContain('2D');
+    expect(costItems(avg)).toHaveLength(4);
+    expect(costItems(enb).map((c) => c.key)).toEqual(['ordering', 'extraLot', 'purchase', 'holding']);
   });
 });
 
@@ -61,6 +96,31 @@ describe('eski kayıtlarla uyumluluk ve özel birim', () => {
     expect(d.customUnitLabel).toBe('');
     expect('customUnitStep' in d).toBe(false);
     expect(validateDraft(d).ok).toBe(true);
+  });
+
+  it('eski kayıttaki h > 0 kaldırılır ve bildirim metni üretilir', () => {
+    const old = { ...examplePackaging(), h: '0,10', hPeriod: 'aylik' } as unknown;
+    delete (old as Partial<AnalysisDraft>).stockBasis;
+    delete (old as Partial<AnalysisDraft>).legacyH;
+    const d = normalizeDraft(old);
+    expect('h' in d).toBe(false);
+    expect('hPeriod' in d).toBe(false);
+    expect(d.legacyH).toBe('0,10 TL/adet/ay');
+    expect(d.stockBasis).toBe('ortalama');
+    expect(validateDraft(d).ok).toBe(true);
+    // yeniden okununca bildirim korunur; kullanıcı kapatınca boş kalır
+    expect(normalizeDraft(JSON.parse(JSON.stringify(d))).legacyH).toBe('0,10 TL/adet/ay');
+    expect(normalizeDraft({ ...d, legacyH: '' }).legacyH).toBe('');
+  });
+
+  it('eski kayıtta h = 0 ise bildirim yok; yöntem yoksa ortalama stok', () => {
+    const old = { ...examplePackaging(), h: '0', hPeriod: 'yillik' } as unknown;
+    delete (old as Partial<AnalysisDraft>).stockBasis;
+    delete (old as Partial<AnalysisDraft>).legacyH;
+    const d = normalizeDraft(old);
+    expect(d.legacyH).toBe('');
+    expect(d.stockBasis).toBe('ortalama');
+    expect(normalizeDraft({ ...examplePackaging(), stockBasis: 'enb' }).stockBasis).toBe('enb');
   });
 
   it('tanınmayan birim ve para birimi varsayılana döner', () => {
@@ -149,5 +209,26 @@ describe('Excel çalışma kitabı', () => {
       }),
     );
     expect(found).toBe(true);
+  });
+
+  it('en büyük stok yöntemi Excel’e taşınır; h girdisi yoktur', async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const d = { ...examplePackaging(), stockBasis: 'enb' as const };
+    const a = analysisOf(d)!;
+    const bytes = await buildWorkbook(a, d, []);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(bytes.buffer as ArrayBuffer);
+    const names = new Map<string, unknown>();
+    wb.worksheets.forEach((ws) =>
+      ws.eachRow((row) =>
+        row.eachCell((cell) => {
+          for (const n of cell.names) names.set(n, cell.value);
+        }),
+      ),
+    );
+    expect(names.get('Stok_yontemi')).toBe('En büyük stok (I_enb)');
+    expect((names.get('Stok_k') as { result: number }).result).toBe(1);
+    expect((names.get('Q_yildiz') as { result: number }).result).toBe(2121);
+    expect([...names.keys()].some((n) => n.startsWith('Depo'))).toBe(false);
   });
 });

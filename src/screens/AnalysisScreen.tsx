@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { FilePlus2 } from 'lucide-react';
-import { tx, txUnit } from '../components/common';
-import { CurrencySelect, Field, Segmented, UnitSelect } from '../components/Field';
+import { FilePlus2, TriangleAlert } from 'lucide-react';
+import { tx } from '../components/common';
+import { CurrencySelect, Field, UnitSelect } from '../components/Field';
 import { Tex } from '../components/Tex';
 import { parseTrNumber } from '../engine/format';
+import type { StockBasis } from '../engine/types';
 import { CUSTOM_UNIT_MAX, draftCurrencyLabel, draftInteger, draftUnitLabel, type AnalysisDraft, type FieldKey } from '../engine/validate';
 import { useStore } from '../state/store';
 
@@ -16,6 +17,65 @@ function FormSection({ title, description, children }: { title: string; descript
       </div>
       <div className="form-section-fields">{children}</div>
     </section>
+  );
+}
+
+const STOCK_BASIS_OPTIONS: { value: StockBasis; label: ReactNode; detail: ReactNode }[] = [
+  {
+    value: 'ortalama',
+    label: (
+      <>
+        Ortalama stok (<Tex math="\bar I" />) üzerinden
+      </>
+    ),
+    detail: (
+      <>
+        <Tex math="\bar I = \tfrac{Q}{2}" />, yıllık stok bulundurma maliyeti <Tex math="h(Q)\,\bar I = \tfrac{i\,V(Q)}{2}" />
+      </>
+    ),
+  },
+  {
+    value: 'enb',
+    label: (
+      <>
+        En büyük stok (<Tex math="I_{enb}" />) üzerinden
+      </>
+    ),
+    detail: (
+      <>
+        <Tex math="I_{enb} = Q" />, yıllık stok bulundurma maliyeti <Tex math="h(Q)\,I_{enb} = i\,V(Q)" />
+      </>
+    ),
+  },
+];
+
+/** İşletmenin stok bulundurma maliyetini hangi stok düzeyi üzerinden hesapladığı */
+function StockBasisChoice({ value, onChange }: { value: StockBasis; onChange: (v: StockBasis) => void }) {
+  return (
+    <div className="field stock-basis">
+      <span className="field-label" id="stockBasisLabel">
+        İşletme stok maliyetlerini nasıl hesaplıyor?
+      </span>
+      <div className="choice-cards" role="radiogroup" aria-labelledby="stockBasisLabel">
+        {STOCK_BASIS_OPTIONS.map((o) => (
+          <button
+            type="button"
+            key={o.value}
+            role="radio"
+            aria-checked={value === o.value}
+            className={`choice-card${value === o.value ? ' on' : ''}`}
+            onClick={() => onChange(o.value)}
+          >
+            <span className="choice-dot" aria-hidden="true" />
+            <span className="choice-text">
+              <strong>{o.label}</strong>
+              <span>{o.detail}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="field-hint">Program hesabı seçilen stok düzeyine göre yapar; formüller, çözüm adımları, grafikler ve raporlar bu seçimi izler.</p>
+    </div>
   );
 }
 
@@ -32,10 +92,8 @@ export function AnalysisScreen() {
     return e && (showErrors || draft[k].trim() !== '') ? e : undefined;
   };
 
-  const hNum = parseTrNumber(draft.h);
-  const hValid = hNum !== null && !Number.isNaN(hNum) && hNum >= 0;
   const iNum = parseTrNumber(draft.i);
-  const iValid = iNum !== null && !Number.isNaN(iNum) && iNum >= 0;
+  const iValid = iNum !== null && !Number.isNaN(iNum) && iNum > 0;
 
   return (
     <div className="stack">
@@ -147,7 +205,7 @@ export function AnalysisScreen() {
             <Field
               id="i"
               symbol="i"
-              label="Stokta bulundurma oranı"
+              label="Yıllık stok bulundurma maliyeti oranı"
               prefix="%"
               unit="yıllık"
               value={draft.i}
@@ -155,46 +213,31 @@ export function AnalysisScreen() {
               error={err('i')}
               placeholder="20"
               hint={
-                iValid ? (
-                  <>
-                    Hesapta ondalığa çevrilir: <Tex math={`i = \\tfrac{${tx(iNum as number, 0, 4)}}{100} = ${tx((iNum as number) / 100, 0, 6)}`} />
-                  </>
-                ) : (
-                  'Stokta bekleyen malın değerine yıllık uygulanan oran.'
-                )
-              }
-            />
-            <Field
-              id="h"
-              symbol="h"
-              label="Birim depolama maliyeti"
-              unit={`${cur}/${unit}/${draft.hPeriod === 'aylik' ? 'ay' : 'yıl'}`}
-              value={draft.h}
-              onChange={(v) => set('h', v)}
-              error={err('h')}
-              addon={
-                <Segmented
-                  label="Depolama maliyetinin dönemi"
-                  value={draft.hPeriod}
-                  onChange={(v) => set('hPeriod', v)}
-                  options={[
-                    { value: 'aylik', label: 'Aylık' },
-                    { value: 'yillik', label: 'Yıllık' },
-                  ]}
-                />
-              }
-              hint={
-                draft.hPeriod === 'aylik' && hValid ? (
-                  <>
-                    Yıllığa çevrilir:{' '}
-                    <Tex math={`h = ${tx(hNum as number, 0, 6)} \\times 12 = ${tx((hNum as number) * 12, 0, 6)}${txUnit(`${cur}/${unit}/yıl`)}`} />
-                  </>
-                ) : (
-                  'Bir birimi bir dönem depolamanın maliyeti. Yoksa 0 bırakın.'
-                )
+                <>
+                  Sermaye (bağlanan paranın faizi), depolama, sigorta, eskime ve diğer stok bulundurma maliyetlerinin tamamını kapsar; malın değerine yıllık uygulanır.
+                  {iValid && (
+                    <>
+                      {' '}
+                      Hesapta ondalığa çevrilir: <Tex math={`i = \\tfrac{${tx(iNum as number, 0, 4)}}{100} = ${tx((iNum as number) / 100, 0, 6)}`} />
+                    </>
+                  )}
+                </>
               }
             />
           </div>
+          <StockBasisChoice value={draft.stockBasis} onChange={(v) => set('stockBasis', v)} />
+          {draft.legacyH && (
+            <div className="banner warn" role="status">
+              <TriangleAlert size={18} strokeWidth={2} aria-hidden="true" />
+              <p>
+                Bu kayıtta eski sürümde girilmiş birim depolama maliyeti (h = {draft.legacyH}) vardı. h artık ayrı bir girdi olmadığı için kaldırıldı; sonuç yalnız{' '}
+                <Tex math="i" /> ile hesaplandı. Depolama maliyeti <Tex math="i" /> oranının içinde yer almalıdır.
+              </p>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => set('legacyH', '')}>
+                Anladım
+              </button>
+            </div>
+          )}
         </FormSection>
       </div>
 

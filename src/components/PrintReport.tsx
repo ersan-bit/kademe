@@ -6,14 +6,17 @@ import { CostCharts } from './Charts';
 import { useSettings } from '../state/settings';
 import {
   AllocationList,
-  COST_ITEMS,
-  K_FORMULA,
   Logo,
+  basisText,
+  costItems,
   cur as curOf,
   draftTitle,
   fmtQ,
+  kFormula,
+  stockName,
   texCostSubst,
   texRange,
+  texStockLevel,
   texV,
   tx,
   txMoney,
@@ -23,6 +26,7 @@ import {
   txUnit,
   unitL,
 } from './common';
+import { ModelDerivation, texTierQ0 } from './ModelFormulas';
 import { Decision, NOT_VALID } from './Decision';
 import { Staircase } from './Staircase';
 import { Tex } from './Tex';
@@ -139,30 +143,19 @@ export function PrintReport() {
           </tr>
           <tr>
             <td>
-              Stokta bulundurma oranı <Tex math="i" />
+              Yıllık stok bulundurma maliyeti oranı <Tex math="i" />
             </td>
             <td className="r num">%{fmt(params.iPercent, 0, 4)} yıllık</td>
-            <td>
-              Birim depolama maliyeti <Tex math="h" />
-            </td>
-            <td className="r num">
-              {fmt(params.hEntered, 0, 6)} {cur}/{unit}/{params.hPeriod === 'aylik' ? 'ay' : 'yıl'}
-            </td>
+            <td>Stok maliyeti hesaplama yöntemi</td>
+            <td className="r">{basisText(params).replace(/^./, (ch) => ch.toUpperCase())}</td>
           </tr>
         </tbody>
       </table>
       <p className="pr-sub-h">Hesaba hazırlık</p>
       <div className="pr-formulas">
-        <Tex block math={`i = \\frac{${txNum(params.iPercent)}}{100} = ${txNum(params.i, 6)}`} />
-        <Tex
-          block
-          math={
-            params.hPeriod === 'aylik'
-              ? `h = ${txNum(params.hEntered, 6)} \\times 12 = ${txNum(params.h, 6)}${txUnit(`${cur}/${unit}/yıl`)}`
-              : `h = ${txNum(params.h, 6)}${txUnit(`${cur}/${unit}/yıl`)}`
-          }
-        />
+        <Tex block math={`i = \\frac{${txNum(params.iPercent)}}{100} = ${txNum(params.i, 6)}${txUnit('/yıl')}`} />
         <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(`${cur}/sipariş`)}`} />
+        <Tex block math={`${texStockLevel(params)}, \\qquad h(Q) = \\frac{i\\,V(Q)}{Q}${txUnit(`${cur}/${unit}/yıl`)}`} />
       </div>
 
       {/* 3. Fiyat kademeleri */}
@@ -179,7 +172,7 @@ export function PrintReport() {
               <Tex math="V(N_{j-1})" /> ({cur})
             </th>
             <th className="r">
-              <Tex math="F_j" />
+              <Tex math="V(N_{j-1}) - c_j N_{j-1}" />
             </th>
             <th>
               <Tex math="V(Q)" />
@@ -210,10 +203,10 @@ export function PrintReport() {
         <tbody>
           <tr>
             <td>
-              Ortalama stok <Tex math="Q^*/2" />
+              {stockName(params)} <Tex math={texStockLevel(params, 'Q^*').replace('\\dfrac', '\\tfrac')} />
             </td>
             <td className="r num">
-              {fmtQ(params, c.avgStock)} {unit}
+              {fmtQ(params, c.stock)} {unit}
             </td>
             <td>
               Yıllık sipariş sayısı <Tex math="D/Q^*" />
@@ -237,40 +230,53 @@ export function PrintReport() {
         </tbody>
       </table>
       <p className="pr-sub-h">Yıllık maliyet dökümü</p>
-      <Tex block math={K_FORMULA} />
+      <Tex block math={kFormula(params)} />
       <table className="table pr-table">
         <thead>
           <tr>
             <th>Maliyet kalemi</th>
+            <th>Formül</th>
             <th>
-              <Tex math={`Q^* = ${txQ(params, best.Q)}`} /> için hesap
+              Değerler yerine yazılınca (<Tex math={`Q^* = ${txQ(params, best.Q)}`} />)
             </th>
-            <th className="r">Tutar ({cur}/yıl)</th>
+            <th className="r">Sonuç</th>
+            <th>Birim</th>
             <th className="r">Pay</th>
           </tr>
         </thead>
         <tbody>
-          {COST_ITEMS.map((it) => (
+          {costItems(params).map((it) => (
             <tr key={it.key}>
               <td>{it.label}</td>
               <td>
-                <Tex math={`${it.tex} = ${texCostSubst(params, c, it.key)}`} />
+                <Tex math={it.tex} />
+              </td>
+              <td>
+                <Tex math={texCostSubst(params, c, it.key)} />
               </td>
               <td className="r num">{fmtMoney(c[it.key] as number)}</td>
+              <td>{cur}/yıl</td>
               <td className="r num">{fmtPct((c[it.key] as number) / c.total, 1)}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={2}>
-              Yıllık toplam maliyet <Tex math="K(Q^*)" />
+            <td colSpan={3}>
+              Yıllık toplam maliyet <Tex math="K(Q^*)" /> (dört kalemin toplamı)
             </td>
             <td className="r num">{fmtMoney(c.total)}</td>
+            <td>{cur}/yıl</td>
             <td className="r num">%100</td>
           </tr>
         </tfoot>
       </table>
+      <div className="pr-formulas">
+        <Tex
+          block
+          math={`h(Q^*) = i\\,\\bar c(Q^*) = \\frac{i\\,V(Q^*)}{Q^*} = \\frac{${txNum(params.i, 6)} \\times ${txMoney(c.V)}}{${txQ(params, best.Q)}} = ${tx(c.hQ, 2, 4)}${txUnit(`${cur}/${unit}/yıl`)}`}
+        />
+      </div>
 
       <div className="pr-block">
         <p className="pr-sub-h">Maliyet eğrileri</p>
@@ -285,14 +291,7 @@ export function PrintReport() {
           Talep yıl boyunca sabit hızla oluşur, her sipariş tek seferde teslim alınır ve stoksuz kalmaya izin verilmez. Her fiyat yalnız kendi kademesine düşen miktara
           uygulanır.
         </p>
-        <Tex block math="V(Q) = V(N_{j-1}) + c_j\,(Q - N_{j-1}), \qquad V(0) = 0" />
-        <Tex block math={K_FORMULA} />
-        <p>
-          Kademe <Tex math="j" /> içinde <Tex math="V(Q) = c_j Q + F_j" /> yazılır; burada <Tex math="F_j = V(N_{j-1}) - c_j N_{j-1}" />. Yerine konunca:
-        </p>
-        <Tex block math="K_j(Q) = \frac{D\,(A + F_j)}{Q} + D\,c_j + \frac{i\,F_j}{2} + \frac{(i\,c_j + h)\,Q}{2}" />
-        <p>Türevi sıfıra eşitlenerek kademenin teorik en iyi miktarı bulunur:</p>
-        <Tex block math="\frac{dK_j}{dQ} = -\frac{D\,(A + F_j)}{Q^2} + \frac{i\,c_j + h}{2} = 0 \quad\Longrightarrow\quad Q_j^{\circ} = \sqrt{\frac{2D\,(A + F_j)}{i\,c_j + h}}" />
+        <ModelDerivation params={params} />
         <p>
           {CANDIDATE_RULE} En düşük maliyetli miktar <Tex math="Q^*" /> seçilir.
         </p>
@@ -399,18 +398,15 @@ function TierWork({ analysis, ta }: { analysis: Analysis; ta: TierAnalysis }) {
       <h3>
         {j}. kademe <Tex math={texRange(params, t)} />, <Tex math={`c_{${j}} = ${txPrice(t.price)}`} />
       </h3>
-      <Tex block math={`F_{${j}} = ${txMoney(t.Vlower)} - ${txPrice(t.price)} \\times ${txQ(params, t.lower)} = ${tx(t.F, 2, 4)}`} />
-      <Tex
-        block
-        math={`Q_{${j}}^{\\circ} = \\sqrt{\\frac{2 \\times ${txNum(params.D)} \\times (${txNum(params.A)} + ${tx(t.F, 0, 4)})}{${txNum(params.i, 6)} \\times ${txPrice(t.price)} + ${txNum(params.h, 6)}}} = ${tx(ta.Q0, 2, 2)}`}
-      />
+      <Tex block math={texTierQ0(params, ta)[0]} />
+      <Tex block math={texTierQ0(params, ta)[1]} />
       {ta.inRange ? (
         <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{kendi aralığında, geçerli çözüm}`} />
       ) : (
-        <Tex block math={`Q_{${j}}^{\\circ} = ${q0} \\;\\Rightarrow\\; \\text{kendi aralığında değil}`} />
+        <Tex block math={`Q_{${j}}^{0} = ${q0} \\;\\Rightarrow\\; \\text{kendi aralığında değil}`} />
       )}
       {ta.inRange && params.integer && ta.floorQ !== null && ta.ceilQ !== null && (
-        <Tex block math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}`} />
+        <Tex block math={`\\lfloor Q_{${j}}^{0} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{0} \\rceil = ${txQ(params, ta.ceilQ)}`} />
       )}
       <p className="pr-text">
         {ta.inRange
@@ -440,7 +436,7 @@ function TierWork({ analysis, ta }: { analysis: Analysis; ta: TierAnalysis }) {
               </td>
             ))}
           </tr>
-          {COST_ITEMS.map((it) => (
+          {costItems(params).map((it) => (
             <tr key={it.key}>
               <td>
                 {it.label} <Tex math={it.tex} />

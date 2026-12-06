@@ -1,7 +1,7 @@
 // İki senaryonun karşılaştırması için yönetici yorumu. Kurallıdır (internet veya yapay
 // zekâ kullanmaz): aynı girdiler her zaman aynı yorumu verir. Bütün sayılar hesap
 // motorunun sonuçlarından gelir; eşik veya tahmin kullanılmaz.
-import { purchaseValue } from './engine';
+import { purchaseValue, stockFactor } from './engine';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from './format';
 import type { CostBreakdown, OptimizationResult, Params, ReferenceComparison } from './types';
 import { CURRENCY_LABEL } from './types';
@@ -41,9 +41,13 @@ function signed(n: number, f: (x: number) => string) {
 const COMPONENTS: { key: keyof CostBreakdown | 'orderingAll'; label: string }[] = [
   { key: 'purchase', label: 'satın alma bedeli' },
   { key: 'orderingAll', label: 'sipariş maliyetleri (A₁ + A₂)' },
-  { key: 'holding', label: 'stokta bulundurma maliyeti (i·V/2)' },
-  { key: 'storage', label: 'depolama maliyeti (h·Q/2)' },
+  { key: 'holding', label: 'stok bulundurma maliyeti' },
 ];
+
+/** Stok bulundurma maliyetinin hesaplandığı stok değerinin adı: iV(Q)/2 → V/2, iV(Q) → V */
+function stockValueName(p: Params): string {
+  return p.stockBasis === 'enb' ? 'En büyük stok değeri V(Q*)' : 'Ortalama stok değeri V(Q*)/2';
+}
 
 function comp(c: CostBreakdown, key: (typeof COMPONENTS)[number]['key']): number {
   return key === 'orderingAll' ? c.ordering + c.extraLot : (c[key] as number);
@@ -60,8 +64,7 @@ function inputDiffs(a: Params, b: Params): string[] {
   if (!near(a.D, b.D)) out.push('yıllık gereksinim (D)');
   if (!near(a.A1, b.A1)) out.push('sipariş verme maliyeti (A₁)');
   if (!near(a.A2, b.A2)) out.push('ilave parti maliyeti (A₂)');
-  if (!near(a.i, b.i)) out.push('stokta bulundurma oranı (i)');
-  if (!near(a.h, b.h)) out.push('birim depolama maliyeti (h)');
+  if (!near(a.i, b.i)) out.push('yıllık stok bulundurma maliyeti oranı (i)');
   if (!sameOffer(a, b)) out.push('fiyat teklifi (kademe sınırları veya fiyatlar)');
   return out;
 }
@@ -135,7 +138,7 @@ export function buildCommentary(A: Side, B: Side): Commentary {
         if (top.key === 'purchase')
           why = ` Siparişin ortalama birim maliyeti ${fmt(cl.avgUnitCost, 2, 4)} → ${fmt(cw.avgUnitCost, 2, 4)} ${cur}/${unit}.`;
         else if (top.key === 'orderingAll') why = ` Yıllık sipariş sayısı ${fmt(cl.ordersPerYear, 2, 2)} → ${fmt(cw.ordersPerYear, 2, 2)}.`;
-        else if (top.key === 'holding') why = ` Ortalama stok değeri ${fmtMoney(cl.V / 2)} → ${fmtMoney(cw.V / 2)} ${cur}.`;
+        else if (top.key === 'holding') why = ` ${stockValueName(W.params)} ${fmtMoney(stockFactor(L.params.stockBasis) * cl.V)} → ${fmtMoney(stockFactor(W.params.stockBasis) * cw.V)} ${cur}.`;
         reasons.push(
           `Avantajın en büyük kaynağı ${top.label}: ${label(wTag, W)} bu kalemde yılda ${fmtMoney(top.d)} ${cur} daha az ödüyor.${why}` +
             (helps.length > 1 ? ` Ayrıca ${listWords(helps.slice(1).map((h) => `${h.label} (${fmtMoney(h.d)} ${cur})`))} da ${wTag} lehine.` : ''),
@@ -192,7 +195,7 @@ export function buildCommentary(A: Side, B: Side): Commentary {
   const dV = cx.V - cy.V;
   if (Math.abs(dV) >= EPS_MONEY) {
     operations.push(
-      `Bir siparişte ödenen tutar ${fmtMoney(cy.V)} → ${fmtMoney(cx.V)} ${cur} (${signed(dV, fmtMoney)} ${cur}); stokta bağlanan ortalama sermaye ${fmtMoney(cy.V / 2)} → ${fmtMoney(cx.V / 2)} ${cur}.`,
+      `Bir siparişte ödenen tutar ${fmtMoney(cy.V)} → ${fmtMoney(cx.V)} ${cur} (${signed(dV, fmtMoney)} ${cur}); stok maliyetinin hesaplandığı stok değeri ${fmtMoney(stockFactor(Y.params.stockBasis) * cy.V)} → ${fmtMoney(stockFactor(X.params.stockBasis) * cx.V)} ${cur}.`,
     );
   }
   const sx = X.comparison.savings;
@@ -203,7 +206,7 @@ export function buildCommentary(A: Side, B: Side): Commentary {
 
   // Dikkat edilmesi gerekenler
   if (!tie) {
-    const moreStock = cw.avgStock > cl.avgStock + 1e-9;
+    const moreStock = cw.stock > cl.stock + 1e-9;
     const moreCash = cw.V > cl.V + EPS_MONEY;
     if (moreStock || moreCash) {
       cautions.push(
@@ -218,7 +221,7 @@ export function buildCommentary(A: Side, B: Side): Commentary {
   cautions.push('Model yalnız maliyetleri karşılaştırır. Tedarikçinin teslim süresi, kalitesi, ödeme vadesi ve güvenilirliği gibi etkenler ayrıca değerlendirilmelidir.');
 
   const recommendation = tie
-    ? `İki ${noun} maliyet açısından aynı. ${cx.avgStock < cy.avgStock ? `${xT} daha az stok gerektirdiği için operasyonel olarak daha rahat olabilir.` : cy.avgStock < cx.avgStock ? `${yT} daha az stok gerektirdiği için operasyonel olarak daha rahat olabilir.` : 'Seçimi maliyet dışındaki koşullara göre yapın.'}`
+    ? `İki ${noun} maliyet açısından aynı. ${cx.stock < cy.stock ? `${xT} daha az stok gerektirdiği için operasyonel olarak daha rahat olabilir.` : cy.stock < cx.stock ? `${yT} daha az stok gerektirdiği için operasyonel olarak daha rahat olabilir.` : 'Seçimi maliyet dışındaki koşullara göre yapın.'}`
     : `${label(wTag, W)} ile çalışın ve her siparişte ${q(W.params, W.result.best.Q)} ${unit} sipariş verin (yılda ${fmt(cw.ordersPerYear, 2, 2)} sipariş). ${sameD ? `Bu seçim ${lTag} seçeneğine göre yılda ${fmtMoney(cl.total - cw.total)} ${cur} tasarruf sağlar.` : ''}`.trim();
 
   return { verdict: tie ? 'esit' : winB ? 'B' : 'A', headline, summary, reasons, operations, cautions, recommendation };

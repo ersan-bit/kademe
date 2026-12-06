@@ -2544,3 +2544,99 @@ kbd {
     position: static;
   }
 }
+
+/* ---------- Stok maliyeti hesaplama yöntemi (Ī veya I_enb) ---------- */
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.choice-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.choice-card:hover {
+  border-color: var(--ink-2);
+}
+.choice-card.on {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.choice-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface);
+}
+.choice-card.on .choice-dot {
+  border-color: var(--ink);
+  background: radial-gradient(circle, var(--ink) 0 4px, var(--surface) 5px);
+}
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.choice-text > span {
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+
+/* Eski kayıttan kaldırılan h bildirimi */
+.banner.warn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  color: var(--ink);
+}
+.banner.warn p {
+  margin: 0;
+  flex: 1;
+}
+.banner.warn svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn-ink);
+}
+
+/* Maliyet dökümünün altındaki h(Q*) notu */
+.cost-note {
+  margin: 12px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+/* Model formüllerinde her ifadenin adı */
+.formula-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.formula-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Senaryo listesinde stok maliyeti yöntemi ve eski h bildirimi */
+.basis-note,
+.legacy-note {
+  font-size: 0.78rem;
+  font-weight: 400;
+  margin-top: 2px;
+}

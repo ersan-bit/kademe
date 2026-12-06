@@ -68,15 +68,39 @@ export function texVAt(p: Params, t: Tier, Q: number): string {
   return `${tx(t.Vlower, 0, 4)} + ${txPrice(t.price)} \\times (${q} - ${txQ(p, t.lower)})`;
 }
 
-export const COST_ITEMS: { key: keyof CostBreakdown; label: string; tex: string }[] = [
-  { key: 'ordering', label: 'Sipariş verme maliyeti', tex: '\\dfrac{A_1 D}{Q}' },
-  { key: 'extraLot', label: 'İlave parti maliyeti', tex: '\\dfrac{A_2 D}{Q}' },
-  { key: 'purchase', label: 'Satın alma maliyeti', tex: '\\dfrac{D\\,V(Q)}{Q}' },
-  { key: 'holding', label: 'Stokta bulundurma maliyeti', tex: '\\dfrac{i\\,V(Q)}{2}' },
-  { key: 'storage', label: 'Depolama maliyeti', tex: '\\dfrac{h\\,Q}{2}' },
-];
+// ---------------------------------------------------------------------------
+// Stok maliyeti hesaplama yöntemi: ortalama stok Ī = Q/2 veya en büyük stok I_enb = Q
 
-export const K_FORMULA = 'K(Q) = \\frac{A_1 D}{Q} + \\frac{A_2 D}{Q} + \\frac{D\\,V(Q)}{Q} + \\frac{i\\,V(Q)}{2} + \\frac{h\\,Q}{2}';
+type Basis = Pick<Params, 'stockBasis'>;
+export const isEnb = (p: Basis) => p.stockBasis === 'enb';
+/** Stok düzeyinin sembolü: \bar I veya I_{enb} */
+export const stockSym = (p: Basis) => (isEnb(p) ? 'I_{enb}' : '\\bar I');
+/** Stok düzeyinin adı */
+export const stockName = (p: Basis) => (isEnb(p) ? 'En büyük stok' : 'Ortalama stok');
+/** Yöntemin adı (düz metin) */
+export const basisText = (p: Basis) => (isEnb(p) ? 'en büyük stok (I_enb) üzerinden' : 'ortalama stok (Ī) üzerinden');
+/** Stok düzeyinin tanımı: \bar I = Q/2 veya I_{enb} = Q */
+export const texStockLevel = (p: Basis, q = 'Q') => (isEnb(p) ? `I_{enb} = ${q}` : `\\bar I = \\dfrac{${q}}{2}`);
+/** Yıllık stok bulundurma maliyeti: h(Q)Ī = iV(Q)/2 veya h(Q)I_enb = iV(Q) */
+export const texHolding = (p: Basis) => (isEnb(p) ? 'h(Q)\\,I_{enb} = i\\,V(Q)' : 'h(Q)\\,\\bar I = \\dfrac{i\\,V(Q)}{2}');
+/** Stok bulundurma teriminin kısa biçimi: iV(Q)/2 veya iV(Q) */
+export const texHoldingShort = (p: Basis, V = 'V(Q)') => (isEnb(p) ? `i\\,${V}` : `\\dfrac{i\\,${V}}{2}`);
+
+/** Yıllık maliyetin dört bağımsız kalemi (hiçbir gider iki kez toplanmaz) */
+export function costItems(p: Basis): { key: 'ordering' | 'extraLot' | 'purchase' | 'holding'; label: string; tex: string }[] {
+  return [
+    { key: 'ordering', label: 'Sipariş verme maliyeti', tex: '\\dfrac{A_1 D}{Q}' },
+    { key: 'extraLot', label: 'İlave parti maliyeti', tex: '\\dfrac{A_2 D}{Q}' },
+    { key: 'purchase', label: 'Satın alma maliyeti', tex: '\\dfrac{D\\,V(Q)}{Q}' },
+    { key: 'holding', label: 'Stok bulundurma maliyeti', tex: texHolding(p) },
+  ];
+}
+
+/** K(Q): önce [A + V(Q)]D/Q + stok terimi, sonra dört kalemli açılımı */
+export function kFormula(p: Basis): string {
+  const hold = texHoldingShort(p);
+  return `\\begin{aligned} K(Q) &= \\frac{[A + V(Q)]\\,D}{Q} + ${hold} \\\\ &= \\frac{A_1 D}{Q} + \\frac{A_2 D}{Q} + \\frac{D\\,V(Q)}{Q} + ${hold} \\end{aligned}`;
+}
 
 /** Bir maliyet kaleminin sayısal yerine koyma ifadesi (LaTeX) */
 export function texCostSubst(p: Params, c: CostBreakdown, key: keyof CostBreakdown): string {
@@ -91,9 +115,7 @@ export function texCostSubst(p: Params, c: CostBreakdown, key: keyof CostBreakdo
     case 'purchase':
       return `\\dfrac{${D} \\times ${V}}{${q}}`;
     case 'holding':
-      return `\\dfrac{${txNum(p.i, 6)} \\times ${V}}{2}`;
-    case 'storage':
-      return `\\dfrac{${txNum(p.h, 6)} \\times ${q}}{2}`;
+      return isEnb(p) ? `${txNum(p.i, 6)} \\times ${V}` : `\\dfrac{${txNum(p.i, 6)} \\times ${V}}{2}`;
     default:
       return '';
   }

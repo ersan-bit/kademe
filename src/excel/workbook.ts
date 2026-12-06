@@ -3,7 +3,7 @@
 // ve bütün adaylar Excel'de yeniden hesaplanır. Program sonuçları karşılaştırma için
 // sabit değer olarak yanına yazılır.
 import ExcelJS from 'exceljs';
-import { chartData, costAt, purchaseValue } from '../engine/engine';
+import { chartData, costAt, purchaseValue, stockFactor } from '../engine/engine';
 import { getMoneyDigits } from '../engine/format';
 import type { Params } from '../engine/types';
 import { CURRENCY_LABEL } from '../engine/types';
@@ -11,6 +11,10 @@ import type { AnalysisDraft } from '../engine/validate';
 import { draftUnitLabel } from '../engine/validate';
 import { getSettings } from '../state/settings';
 import { analysisOf, type Analysis, type Scenario } from '../state/store';
+
+/** Stok maliyeti hesaplama yöntemi seçenekleri (Girdiler sayfasındaki açılır liste) */
+const BASIS_AVG = 'Ortalama stok (Ī)';
+const BASIS_ENB = 'En büyük stok (I_enb)';
 
 type Cell = ExcelJS.Cell;
 type WS = ExcelJS.Worksheet;
@@ -122,16 +126,40 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
       sym: '',
       value: p.integer ? 'Tam sayı (sayılabilir birim)' : 'Ondalıklı (ölçülebilir birim)',
       unit: '',
-      note: p.integer ? 'Qⱼ° aşağı ve yukarı tam sayıya yuvarlanır (yalnız bilgi).' : 'Qⱼ° olduğu gibi kullanılır (yalnız bilgi).',
+      note: p.integer ? 'Qⱼ⁰ aşağı ve yukarı tam sayıya yuvarlanır (yalnız bilgi).' : 'Qⱼ⁰ olduğu gibi kullanılır (yalnız bilgi).',
     },
     { label: 'Yıllık gereksinim', sym: 'D', value: p.D, unit: `${unit}/yıl`, note: 'Bir yılda kullanılacak toplam miktar.', name: 'Talep_D', fmt: '#,##0.####', isInput: true },
     { label: 'Sipariş verme maliyeti', sym: 'A₁', value: p.A1, unit: `${cur}/sipariş`, note: 'Her sipariş için ödenen sabit tutar.', name: 'Siparis_A1', fmt: NUM_FMT, isInput: true },
     { label: 'İlave parti maliyeti', sym: 'A₂', value: p.A2, unit: `${cur}/sipariş`, note: 'Teslim alma, kalite kontrol gibi siparişe bağlı ek tutar.', name: 'Ilave_A2', fmt: NUM_FMT, isInput: true },
-    { label: 'Stokta bulundurma oranı', sym: 'i', value: p.i, unit: 'yıllık', note: 'Yüzde olarak yazın (ör. %20).', name: 'Oran_i', fmt: PCT_FMT, isInput: true },
-    { label: 'Birim depolama maliyeti (girilen)', sym: 'h', value: p.hEntered, unit: `${cur}/${unit}/dönem`, note: 'Aşağıdaki dönem için girilen değer.', name: 'Depo_h_girilen', fmt: '#,##0.00####', isInput: true },
-    { label: 'Depolama maliyetinin dönemi', sym: '', value: p.hPeriod === 'aylik' ? 'aylık' : 'yıllık', unit: '', note: '"aylık" veya "yıllık" seçin.', name: 'Depo_donem', isInput: true },
-    { label: 'Yıllık birim depolama maliyeti', sym: 'h', value: f('IF(Depo_donem="aylık",Depo_h_girilen*12,Depo_h_girilen)', p.h), unit: `${cur}/${unit}/yıl`, note: 'Aylık girildiyse 12 ile çarpılır.', name: 'Depo_h', fmt: '#,##0.00####' },
-    { label: 'Toplam sipariş maliyeti', sym: 'A', value: f('Siparis_A1+Ilave_A2', p.A), unit: `${cur}/sipariş`, note: 'A = A₁ + A₂', name: 'Toplam_A', fmt: NUM_FMT },
+    {
+      label: 'Yıllık stok bulundurma maliyeti oranı',
+      sym: 'i',
+      value: p.i,
+      unit: 'yıllık',
+      note: 'Sermaye, depolama, sigorta, eskime ve diğer stok bulundurma maliyetlerini kapsar. Yüzde olarak yazın (ör. %20); sıfırdan büyük olmalı.',
+      name: 'Oran_i',
+      fmt: PCT_FMT,
+      isInput: true,
+    },
+    {
+      label: 'Stok maliyeti hesaplama yöntemi',
+      sym: '',
+      value: p.stockBasis === 'enb' ? BASIS_ENB : BASIS_AVG,
+      unit: '',
+      note: `"${BASIS_AVG}" veya "${BASIS_ENB}" seçin.`,
+      name: 'Stok_yontemi',
+      isInput: true,
+    },
+    {
+      label: 'Stok düzeyinin Q’ya oranı',
+      sym: 'Ī/Q, I_enb/Q',
+      value: f(`IF(Stok_yontemi="${BASIS_ENB}",1,0.5)`, stockFactor(p.stockBasis)),
+      unit: '',
+      note: 'Ī = Q/2 → 0,5; I_enb = Q → 1. Stok bulundurma maliyeti h(Q)·Ī = i·V(Q)/2 veya h(Q)·I_enb = i·V(Q).',
+      name: 'Stok_k',
+      fmt: '0.0',
+    },
+    { label: 'Toplam sipariş maliyeti', sym: 'A', value: f('Siparis_A1+Ilave_A2', p.A), unit: `${cur}/sipariş`, note: 'A = A₁ + A₂ (sıfırdan büyük olmalı).', name: 'Toplam_A', fmt: NUM_FMT },
   ];
   inRows.forEach((r, n) => {
     const row = 5 + n;
@@ -146,13 +174,13 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     wsIn.mergeCells(row, 5, row, 7);
     for (let c = 1; c <= 4; c++) bordered(wsIn.getCell(row, c));
     if (r.isInput) input(v);
-    if (r.name === 'Depo_donem') v.dataValidation = { type: 'list', allowBlank: false, formulae: ['"aylık,yıllık"'] };
+    if (r.name === 'Stok_yontemi') v.dataValidation = { type: 'list', allowBlank: false, formulae: [`"${BASIS_AVG},${BASIS_ENB}"`] };
   });
 
   const tierTitleRow = 5 + inRows.length + 1;
   sectionTitle(wsIn, tierTitleRow, 'Fiyat kademeleri (artımlı indirim: her fiyat yalnız kendi aralığına düşen miktara uygulanır)');
   const tierHead = tierTitleRow + 1;
-  header(wsIn, tierHead, ['Kademe j', 'Alt sınır Nⱼ₋₁', 'Üst sınır Nⱼ (son kademede boş = ∞)', `Birim fiyat cⱼ (${cur}/${unit})`, `V(Nⱼ₋₁) (${cur})`, 'Fⱼ = V(Nⱼ₋₁) − cⱼ·Nⱼ₋₁', 'Hesap için üst sınır']);
+  header(wsIn, tierHead, ['Kademe j', 'Alt sınır Nⱼ₋₁', 'Üst sınır Nⱼ (son kademede boş = ∞)', `Birim fiyat cⱼ (${cur}/${unit})`, `V(Nⱼ₋₁) (${cur})`, 'V(Nⱼ₋₁) − cⱼ·Nⱼ₋₁', 'Hesap için üst sınır']);
   const t0 = tierHead + 1; // ilk kademe satırı
   const tRow = (j: number) => t0 + j - 1;
   p.tiers.forEach((t) => {
@@ -202,13 +230,13 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   title(
     wsCand,
     'Kademe analizi ve aday sipariş miktarları',
-    `Her kademede Qⱼ° = √[2D(A + Fⱼ)/(i·cⱼ + h)] hesaplanır. Yalnız kendi aralığına düşen Qⱼ° geçerli çözümdür${p.integer ? ' ve aşağı/yukarı tam sayıya yuvarlanır' : ''}; aralık dışındakiler elenir, indirim sınırları aday yapılmaz.`,
+    `Her kademede Qⱼ⁰ hesaplanır: ortalama stokta (Ī) √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(i·cⱼ)}, en büyük stokta (I_enb) √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(i·cⱼ)}. Yalnız kendi aralığına düşen Qⱼ⁰ geçerli çözümdür${p.integer ? ' ve aşağı/yukarı tam sayıya yuvarlanır' : ''}; aralık dışındakiler elenir, indirim sınırları aday yapılmaz.`,
   );
   wsCand.columns = [{ width: 12 }, { width: 22 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 22 }];
   sectionTitle(wsCand, 4, 'Kademe analizi');
   const aHead = 5;
-  const aCols = ['Kademe j', 'Alt sınır Nⱼ₋₁', 'Üst sınır Nⱼ', 'cⱼ', 'Fⱼ', '2D(A + Fⱼ)', 'i·cⱼ + h', 'Teorik miktar Qⱼ°', 'Kendi aralığında mı?'];
-  if (p.integer) aCols.push('Aşağı tam sayı ⌊Qⱼ°⌋', 'Yukarı tam sayı ⌈Qⱼ°⌉');
+  const aCols = ['Kademe j', 'Alt sınır Nⱼ₋₁', 'Üst sınır Nⱼ', 'cⱼ', 'V(Nⱼ₋₁) − cⱼNⱼ₋₁', 'Pay: 2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁] (Ī) veya D[…] (I_enb)', 'Payda: i·cⱼ', 'Teorik miktar Qⱼ⁰', 'Kendi aralığında mı?'];
+  if (p.integer) aCols.push('Aşağı tam sayı ⌊Qⱼ⁰⌋', 'Yukarı tam sayı ⌈Qⱼ⁰⌉');
   header(wsCand, aHead, aCols);
   const a0 = aHead + 1;
   const aRow = (j: number) => a0 + j - 1;
@@ -221,12 +249,12 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     wsCand.getCell(r, 3).value = f(`IF(${up}="","∞",${up})`, ta.tier.upper ?? '∞');
     wsCand.getCell(r, 4).value = f(IN('D', j), ta.tier.price);
     wsCand.getCell(r, 5).value = f(IN('F', j), ta.tier.F);
-    wsCand.getCell(r, 6).value = f(`2*Talep_D*(Toplam_A+E${r})`, ta.numer);
-    wsCand.getCell(r, 7).value = f(`Oran_i*D${r}+Depo_h`, ta.denom);
+    wsCand.getCell(r, 6).value = f(`IF(Stok_k=1,1,2)*Talep_D*(Toplam_A+E${r})`, ta.numer);
+    wsCand.getCell(r, 7).value = f(`Oran_i*D${r}`, ta.denom);
     wsCand.getCell(r, 8).value = f(`SQRT(F${r}/G${r})`, ta.Q0);
     wsCand.getCell(r, 9).value = f(`IF(AND(H${r}>B${r},OR(${up}="",H${r}<=${up})),"Evet","Hayır")`, ta.inRange ? 'Evet' : 'Hayır');
     if (p.integer) {
-      // Geçerli değilse boş kalır; ⌊Qⱼ°⌋ = 0 olursa sipariş miktarı en az 1 alınır.
+      // Geçerli değilse boş kalır; ⌊Qⱼ⁰⌋ = 0 olursa sipariş miktarı en az 1 alınır.
       wsCand.getCell(r, 10).value = f(`IF(I${r}="Evet",MAX(1,ROUNDDOWN(H${r}+1E-9,0)),"")`, ta.floorQ === null ? '' : Math.max(1, ta.floorQ));
       wsCand.getCell(r, 11).value = f(`IF(I${r}="Evet",ROUNDUP(H${r}-1E-9,0),"")`, ta.ceilQ ?? '');
     }
@@ -251,8 +279,7 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     'A₁D/Q',
     'A₂D/Q',
     'D·V(Q)/Q',
-    'i·V(Q)/2',
-    'h·Q/2',
+    'Stok bulundurma: i·V(Q)/2 (Ī) veya i·V(Q) (I_enb)',
     `K(Q) (${cur}/yıl)`,
     'Not',
   ]);
@@ -261,13 +288,13 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   for (const ta of result.tiers) {
     const j = ta.tier.j;
     const ar = aRow(j);
-    // Aday miktar yalnız Qⱼ° kendi aralığındaysa yazılır; değilse satır boş kalır ve elenir.
+    // Aday miktar yalnız Qⱼ⁰ kendi aralığındaysa yazılır; değilse satır boş kalır ve elenir.
     const kinds: { label: string; formula: string; q: number | null }[] = p.integer
       ? [
           { label: 'Aşağı tam sayı', formula: `J${ar}`, q: ta.floorQ === null ? null : Math.max(1, ta.floorQ) },
           { label: 'Yukarı tam sayı', formula: `K${ar}`, q: ta.ceilQ },
         ]
-      : [{ label: 'Teorik miktar Qⱼ°', formula: `IF(I${ar}="Evet",H${ar},"")`, q: ta.inRange ? ta.Q0 : null }];
+      : [{ label: 'Teorik miktar Qⱼ⁰', formula: `IF(I${ar}="Evet",H${ar},"")`, q: ta.inRange ? ta.Q0 : null }];
     for (const kd of kinds) {
       const cost = kd.q === null ? null : costAt(p, kd.q);
       const g = (expr: string) => `IF(C${r}="","",${expr})`;
@@ -278,30 +305,29 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
       wsCand.getCell(r, 5).value = f(g(`Siparis_A1*Talep_D/C${r}`), cost?.ordering ?? '');
       wsCand.getCell(r, 6).value = f(g(`Ilave_A2*Talep_D/C${r}`), cost?.extraLot ?? '');
       wsCand.getCell(r, 7).value = f(g(`Talep_D*D${r}/C${r}`), cost?.purchase ?? '');
-      wsCand.getCell(r, 8).value = f(g(`Oran_i*D${r}/2`), cost?.holding ?? '');
-      wsCand.getCell(r, 9).value = f(g(`Depo_h*C${r}/2`), cost?.storage ?? '');
-      wsCand.getCell(r, 10).value = f(g(`SUM(E${r}:I${r})`), cost?.total ?? '');
-      for (let c = 1; c <= 11; c++) bordered(wsCand.getCell(r, c));
+      wsCand.getCell(r, 8).value = f(g(`Stok_k*Oran_i*D${r}`), cost?.holding ?? '');
+      wsCand.getCell(r, 9).value = f(g(`SUM(E${r}:H${r})`), cost?.total ?? '');
+      for (let c = 1; c <= 10; c++) bordered(wsCand.getCell(r, c));
       wsCand.getCell(r, 3).numFmt = qf;
-      for (let c = 4; c <= 10; c++) wsCand.getCell(r, c).numFmt = mf;
+      for (let c = 4; c <= 9; c++) wsCand.getCell(r, c).numFmt = mf;
       r++;
     }
   }
   const cLast = r - 1;
-  const Kr = `$J$${cFirst}:$J$${cLast}`;
+  const Kr = `$I$${cFirst}:$I$${cLast}`;
   const Qr = `$C$${cFirst}:$C$${cLast}`;
   const Vr = `$D$${cFirst}:$D$${cLast}`;
   for (let rr = cFirst; rr <= cLast; rr++) {
-    wsCand.getCell(rr, 11).value = f(`IF(C${rr}="","Uygun çözüm aralığında olmadığı için geçerli çözüm değil.",IF(J${rr}=MIN(${Kr}),"En düşük maliyet",""))`);
+    wsCand.getCell(rr, 10).value = f(`IF(C${rr}="","Uygun çözüm aralığında olmadığı için geçerli çözüm değil.",IF(I${rr}=MIN(${Kr}),"En düşük maliyet",""))`);
   }
   // En iyi satırı vurgulamak için koşullu biçim
   wsCand.addConditionalFormatting({
-    ref: `A${cFirst}:K${cLast}`,
+    ref: `A${cFirst}:J${cLast}`,
     rules: [
       {
         type: 'expression',
         priority: 1,
-        formulae: [`AND($C${cFirst}<>"",$J${cFirst}=MIN(${Kr}))`],
+        formulae: [`AND($C${cFirst}<>"",$I${cFirst}=MIN(${Kr}))`],
         style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: C.best } }, font: { bold: true } },
       },
     ],
@@ -340,20 +366,20 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   sectionTitle(wsCand, r, `İndirimsiz alım (bütün miktarlara ilk kademe fiyatı c₁): karşılaştırma için`);
   r++;
   const c1 = IN('D', 1);
-  const refQ0 = Math.sqrt((2 * p.D * p.A) / (p.i * p.tiers[0].price + p.h));
+  const refQ0 = Math.sqrt(((p.stockBasis === 'enb' ? 1 : 2) * p.D * p.A) / (p.i * p.tiers[0].price));
   const refRows: { label: string; formula: string; result: number; name?: string; fmt: string }[] = [
-    { label: 'Teorik miktar Q°', formula: `SQRT(2*Talep_D*Toplam_A/(Oran_i*${c1}+Depo_h))`, result: refQ0, name: 'Ref_Q0', fmt: NUM_FMT },
-    { label: p.integer ? 'Aşağı tam sayı aday' : 'Aday (Q° olduğu gibi)', formula: p.integer ? 'MAX(1,ROUNDDOWN(Ref_Q0+1E-9,0))' : 'Ref_Q0', result: 0, name: 'Ref_Qa', fmt: qf },
-    { label: p.integer ? 'Yukarı tam sayı aday' : 'Aday (Q° olduğu gibi)', formula: p.integer ? 'MAX(1,ROUNDUP(Ref_Q0-1E-9,0))' : 'Ref_Q0', result: 0, name: 'Ref_Qb', fmt: qf },
-    { label: 'K(aşağı aday)', formula: `Toplam_A*Talep_D/Ref_Qa+Talep_D*${c1}+Oran_i*${c1}*Ref_Qa/2+Depo_h*Ref_Qa/2`, result: 0, name: 'Ref_Ka', fmt: mf },
-    { label: 'K(yukarı aday)', formula: `Toplam_A*Talep_D/Ref_Qb+Talep_D*${c1}+Oran_i*${c1}*Ref_Qb/2+Depo_h*Ref_Qb/2`, result: 0, name: 'Ref_Kb', fmt: mf },
+    { label: 'Teorik miktar Q⁰', formula: `SQRT(IF(Stok_k=1,1,2)*Talep_D*Toplam_A/(Oran_i*${c1}))`, result: refQ0, name: 'Ref_Q0', fmt: NUM_FMT },
+    { label: p.integer ? 'Aşağı tam sayı aday' : 'Aday (Q⁰ olduğu gibi)', formula: p.integer ? 'MAX(1,ROUNDDOWN(Ref_Q0+1E-9,0))' : 'Ref_Q0', result: 0, name: 'Ref_Qa', fmt: qf },
+    { label: p.integer ? 'Yukarı tam sayı aday' : 'Aday (Q⁰ olduğu gibi)', formula: p.integer ? 'MAX(1,ROUNDUP(Ref_Q0-1E-9,0))' : 'Ref_Q0', result: 0, name: 'Ref_Qb', fmt: qf },
+    { label: 'K(aşağı aday)', formula: `Toplam_A*Talep_D/Ref_Qa+Talep_D*${c1}+Stok_k*Oran_i*${c1}*Ref_Qa`, result: 0, name: 'Ref_Ka', fmt: mf },
+    { label: 'K(yukarı aday)', formula: `Toplam_A*Talep_D/Ref_Qb+Talep_D*${c1}+Stok_k*Oran_i*${c1}*Ref_Qb`, result: 0, name: 'Ref_Kb', fmt: mf },
     { label: 'İndirimsiz en iyi miktar', formula: `IF(Ref_Kb<Ref_Ka,Ref_Qb,Ref_Qa)`, result: ref.Q, name: 'Ref_Q', fmt: qf },
     { label: 'İndirimsiz yıllık toplam maliyet', formula: `MIN(Ref_Ka,Ref_Kb)`, result: ref.cost.total, name: 'Ref_K', fmt: mf },
   ];
   // Yardımcı satırların sonuçlarını programla aynı yoldan doldur
   const refA = p.integer ? Math.max(1, Math.floor(refQ0 + 1e-9)) : refQ0;
   const refB = p.integer ? Math.max(1, Math.ceil(refQ0 - 1e-9)) : refQ0;
-  const refCost = (q: number) => (p.A * p.D) / q + p.D * p.tiers[0].price + (p.i * p.tiers[0].price * q) / 2 + (p.h * q) / 2;
+  const refCost = (q: number) => (p.A * p.D) / q + p.D * p.tiers[0].price + stockFactor(p.stockBasis) * p.i * p.tiers[0].price * q;
   refRows[1].result = refA;
   refRows[2].result = refB;
   refRows[3].result = refCost(refA);
@@ -403,8 +429,9 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     { label: 'Ortalama birim maliyet V(Q*)/Q*', formula: 'V_yildiz/Q_yildiz', prog: best.cost.avgUnitCost, fmt: '#,##0.0000', unit: `${cur}/${unit}` },
     { label: 'Yıllık sipariş sayısı D/Q*', formula: 'Talep_D/Q_yildiz', prog: best.cost.ordersPerYear, fmt: NUM_FMT, unit: 'sipariş/yıl' },
     { label: 'Siparişler arası süre (365 gün/yıl)', formula: '365*Q_yildiz/Talep_D', prog: (365 * best.Q) / p.D, fmt: '#,##0.0', unit: 'gün' },
-    { label: 'Ortalama stok Q*/2', formula: 'Q_yildiz/2', prog: best.cost.avgStock, fmt: p.decimals === 0 ? '#,##0.0' : qf, unit },
-    { label: 'Ortalama stok değeri V(Q*)/2', formula: 'V_yildiz/2', prog: best.cost.V / 2, fmt: mf, unit: cur },
+    { label: 'Yıllık birim stok bulundurma maliyeti h(Q*) = i·V(Q*)/Q*', formula: 'Oran_i*V_yildiz/Q_yildiz', prog: best.cost.hQ, fmt: '#,##0.0000', unit: `${cur}/${unit}/yıl` },
+    { label: 'Stok düzeyi: Ī = Q*/2 veya I_enb = Q*', formula: 'Stok_k*Q_yildiz', prog: best.cost.stock, fmt: p.decimals === 0 ? '#,##0.0' : qf, unit },
+    { label: 'Yıllık stok bulundurma maliyeti: i·V(Q*)/2 veya i·V(Q*)', formula: 'Stok_k*Oran_i*V_yildiz', prog: best.cost.holding, fmt: mf, unit: `${cur}/yıl` },
     { label: 'İndirimsiz alımda en iyi miktar', formula: 'Ref_Q', prog: ref.Q, fmt: qf, unit },
     { label: 'İndirimsiz alımda yıllık toplam maliyet', formula: 'Ref_K', prog: ref.cost.total, fmt: mf, unit: `${cur}/yıl` },
     { label: 'Kademeli teklifin yıllık tasarrufu', formula: 'Ref_K-K_yildiz', prog: comparison.savings, fmt: mf, unit: `${cur}/yıl` },
@@ -470,8 +497,10 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   const modelLines = [
     'Talep yıl boyunca sabit hızla oluşur, her sipariş tek seferde teslim alınır ve stoksuz kalmaya izin verilmez.',
     'V(Q) = V(Nⱼ₋₁) + cⱼ·(Q − Nⱼ₋₁): siparişin toplam tutarı; her fiyat yalnız kendi aralığına düşen miktara uygulanır.',
-    'K(Q) = A₁D/Q + A₂D/Q + D·V(Q)/Q + i·V(Q)/2 + h·Q/2: yıllık toplam maliyet.',
-    'Qⱼ° = √[2D(A + Fⱼ)/(i·cⱼ + h)], Fⱼ = V(Nⱼ₋₁) − cⱼ·Nⱼ₋₁, A = A₁ + A₂.',
+    'A = A₁ + A₂; c̄(Q) = V(Q)/Q; h(Q) = i·c̄(Q) = i·V(Q)/Q: yıllık birim stok bulundurma maliyeti girdi değildir, hesaplanır (i; sermaye, depolama, sigorta, eskime ve diğer stok bulundurma maliyetlerini kapsar).',
+    'Ortalama stok üzerinden (Ī = Q/2): K(Q) = [A + V(Q)]·D/Q + i·V(Q)/2, Qⱼ⁰ = √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(i·cⱼ)}.',
+    'En büyük stok üzerinden (I_enb = Q): K(Q) = [A + V(Q)]·D/Q + i·V(Q), Qⱼ⁰ = √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(i·cⱼ)}.',
+    `Bu raporda stok maliyeti ${p.stockBasis === 'enb' ? 'en büyük stok (I_enb)' : 'ortalama stok (Ī)'} üzerinden hesaplanmıştır; Girdiler sayfasından değiştirilebilir.`,
     'Sayfalar: Girdiler (sarı hücreler değiştirilebilir), Adaylar (kademe analizi ve K(Q) karşılaştırması), Maliyet eğrisi (grafik çizmek için Q–K(Q)–V(Q) tablosu), Senaryolar (kayıtlı senaryoların özeti).',
   ];
   for (const line of modelLines) {
@@ -499,7 +528,7 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     const K = costAt(p, pt.Q).total;
     wsCurve.getCell(cr, 1).value = pt.Q;
     wsCurve.getCell(cr, 2).value = f(`SUMPRODUCT(${Cc},(A${cr}>${L})*((A${cr}<=${U})*(A${cr}-${L})+(A${cr}>${U})*(${U}-${L})))`, V);
-    wsCurve.getCell(cr, 3).value = f(`Toplam_A*Talep_D/A${cr}+Talep_D*B${cr}/A${cr}+Oran_i*B${cr}/2+Depo_h*A${cr}/2`, K);
+    wsCurve.getCell(cr, 3).value = f(`Toplam_A*Talep_D/A${cr}+Talep_D*B${cr}/A${cr}+Stok_k*Oran_i*B${cr}`, K);
     const notes: string[] = [];
     if (breakQ.has(pt.Q)) notes.push(`Fiyat kırılma noktası N${sub(p.tiers.find((t) => t.upper === pt.Q)?.j ?? 0)}`);
     if (pt.Q === best.Q) notes.push('Q* (önerilen, rapor anında)');
@@ -514,8 +543,8 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   // -------------------------------------------------------------------------
   // Senaryolar (sabit değerler)
   title(wsScn, 'Kayıtlı senaryolar', 'Rapor anındaki değerlerdir; bu sayfada formül yoktur.');
-  wsScn.columns = [{ width: 30 }, { width: 26 }, { width: 14 }, { width: 10 }, { width: 10 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 18 }, { width: 12 }, { width: 44 }, { width: 18 }];
-  header(wsScn, 4, ['Senaryo', 'Ürün', 'Ürün kodu', 'Birim', 'Para', 'D (yıllık)', 'Q*', 'K(Q*) (yıllık)', 'İndirimsiz alıma göre tasarruf', 'Tasarruf oranı', 'Fiyat teklifi (Nⱼ: cⱼ)', 'Kayıt tarihi']);
+  wsScn.columns = [{ width: 30 }, { width: 26 }, { width: 14 }, { width: 10 }, { width: 10 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 18 }, { width: 12 }, { width: 44 }, { width: 18 }, { width: 24 }];
+  header(wsScn, 4, ['Senaryo', 'Ürün', 'Ürün kodu', 'Birim', 'Para', 'D (yıllık)', 'Q*', 'K(Q*) (yıllık)', 'İndirimsiz alıma göre tasarruf', 'Tasarruf oranı', 'Fiyat teklifi (Nⱼ: cⱼ)', 'Kayıt tarihi', 'Stok maliyeti yöntemi']);
   if (scenarios.length === 0) {
     wsScn.getCell(5, 1).value = 'Kayıtlı senaryo yok.';
   }
@@ -544,7 +573,8 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     wsScn.getCell(row, 9).numFmt = mf;
     wsScn.getCell(row, 12).value = new Date(sc.savedAt);
     wsScn.getCell(row, 12).numFmt = 'dd.mm.yyyy hh:mm';
-    for (let c = 1; c <= 12; c++) bordered(wsScn.getCell(row, c));
+    wsScn.getCell(row, 13).value = sc.draft.stockBasis === 'enb' ? BASIS_ENB : BASIS_AVG;
+    for (let c = 1; c <= 13; c++) bordered(wsScn.getCell(row, c));
   });
   wsScn.views = [{ state: 'frozen', ySplit: 4 }];
 

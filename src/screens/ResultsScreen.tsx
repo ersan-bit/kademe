@@ -1,12 +1,28 @@
 import { FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { CostCharts } from '../components/Charts';
-import { AllocationList, COST_ITEMS, K_FORMULA, Section, cur as curOf, fmtQ, unitL } from '../components/common';
+import {
+  AllocationList,
+  Section,
+  costItems,
+  cur as curOf,
+  fmtQ,
+  kFormula,
+  stockName,
+  texCostSubst,
+  texStockLevel,
+  txMoney,
+  txNum,
+  txQ,
+  txUnit,
+  tx,
+  unitL,
+} from '../components/common';
 import { Decision } from '../components/Decision';
 import { Staircase } from '../components/Staircase';
 import { Tex } from '../components/Tex';
 import { fmt, fmtMoney, fmtPct } from '../engine/format';
 import { useState } from 'react';
-import type { CostBreakdown } from '../engine/types';
+import type { CostBreakdown, Params } from '../engine/types';
 import { useStore } from '../state/store';
 import { exportExcel, exportReport } from '../state/report';
 
@@ -97,15 +113,16 @@ export function ResultsScreen() {
       </section>
 
       <div className="metrics no-print">
-        <Metric label="Ortalama stok" tex="\tfrac{Q^*}{2}" value={fmtQ(params, c.avgStock)} unit={unit} />
+        <Metric label={stockName(params)} tex={texStockLevel(params, 'Q^*').replace('\\dfrac', '\\tfrac')} value={fmtQ(params, c.stock)} unit={unit} />
         <Metric label="Yıllık sipariş sayısı" tex="\tfrac{D}{Q^*}" value={fmt(c.ordersPerYear, 2, 2)} unit="sipariş/yıl" />
         <Metric label="Bir siparişin tutarı" tex="V(Q^*)" value={fmtMoney(c.V)} unit={cur} />
         <Metric label="Ortalama birim maliyet" tex="\bar{c}(Q^*)" value={fmt(c.avgUnitCost, 2, 4)} unit={`${cur}/${unit}`} />
       </div>
 
       <Section title="Yıllık maliyet dökümü" className="no-print">
-        <Tex block math={K_FORMULA} />
-        <CostTable cost={c} cur={cur} />
+        <Tex block math={kFormula(params)} />
+        <CostTable params={params} cost={c} />
+        <HNote params={params} cost={c} />
       </Section>
 
       <Section title="Maliyet eğrileri" description="Kesikli çizgiler fiyat kırılma noktalarını, sarı işaret önerilen miktarı gösterir." className="no-print">
@@ -134,7 +151,24 @@ function Metric({ label, tex, value, unit }: { label: string; tex: string; value
   );
 }
 
-export function CostTable({ cost, cur }: { cost: CostBreakdown; cur: string }) {
+/** h(Q*) = i·c̄(Q*) = i·V(Q*)/Q*: yıllık birim stok bulundurma maliyeti (girdi değil, hesaplanır) */
+export function HNote({ params, cost }: { params: Params; cost: CostBreakdown }) {
+  const cur = curOf(params);
+  const unit = unitL(params);
+  return (
+    <p className="cost-note">
+      Yıllık birim stok bulundurma maliyeti girdi değildir; önerilen miktarda{' '}
+      <Tex
+        math={`h(Q^*) = i\\,\\bar c(Q^*) = \\dfrac{i\\,V(Q^*)}{Q^*} = \\dfrac{${txNum(params.i, 6)} \\times ${txMoney(cost.V)}}{${txQ(params, cost.Q)}} = ${tx(cost.hQ, 2, 4)}${txUnit(`${cur}/${unit}/yıl`)}`}
+      />
+      . Stok bulundurma maliyetinin hesaplandığı stok düzeyi <Tex math={texStockLevel(params, 'Q^*')} />.
+    </p>
+  );
+}
+
+/** Dört bağımsız maliyet kalemi: formül, değerlerin yerine yazılması, sonuç ve birim */
+export function CostTable({ params, cost }: { params: Params; cost: CostBreakdown }) {
+  const cur = curOf(params);
   return (
     <div className="table-wrap">
       <table className="table cost-table">
@@ -142,12 +176,14 @@ export function CostTable({ cost, cur }: { cost: CostBreakdown; cur: string }) {
           <tr>
             <th>Maliyet kalemi</th>
             <th>Formül</th>
-            <th className="r">Tutar ({cur}/yıl)</th>
+            <th>Değerler yerine yazılınca</th>
+            <th className="r">Sonuç</th>
+            <th>Birim</th>
             <th className="r share-col">Pay</th>
           </tr>
         </thead>
         <tbody>
-          {COST_ITEMS.map((it) => {
+          {costItems(params).map((it) => {
             const v = cost[it.key] as number;
             const share = v / cost.total;
             return (
@@ -156,7 +192,11 @@ export function CostTable({ cost, cur }: { cost: CostBreakdown; cur: string }) {
                 <td className="formula-cell">
                   <Tex math={it.tex} />
                 </td>
+                <td className="formula-cell">
+                  <Tex math={texCostSubst(params, cost, it.key)} />
+                </td>
                 <td className="r num">{fmtMoney(v)}</td>
+                <td>{cur}/yıl</td>
                 <td className="r share-col">
                   <div className="share">
                     <div className="share-bar" aria-hidden="true">
@@ -175,7 +215,9 @@ export function CostTable({ cost, cur }: { cost: CostBreakdown; cur: string }) {
             <td className="formula-cell">
               <Tex math="K(Q^*)" />
             </td>
+            <td className="formula-cell">dört kalemin toplamı</td>
             <td className="r num strong">{fmtMoney(cost.total)}</td>
+            <td>{cur}/yıl</td>
             <td className="r share-col num">%100</td>
           </tr>
         </tfoot>

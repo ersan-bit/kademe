@@ -13,8 +13,8 @@ export function examplePackaging(): AnalysisDraft {
     A1: '400',
     A2: '50',
     i: '20',
-    h: '0',
-    hPeriod: 'yillik',
+    stockBasis: 'ortalama',
+    legacyH: '',
     tiers: [
       { id: newTierId(), upper: '500', unlimited: false, price: '50' },
       { id: newTierId(), upper: '1.000', unlimited: false, price: '47' },

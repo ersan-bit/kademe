@@ -1,6 +1,6 @@
 // Kullanıcı taslağını (metin alanları) doğrular ve ModelInput'a çevirir.
 
-import type { Currency, HPeriod, ModelInput, TierInput, Unit } from './types';
+import type { Currency, ModelInput, StockBasis, TierInput, Unit } from './types';
 import { CURRENCY_LABEL, unitDef } from './types';
 import { isWhole } from './engine';
 import { fmt, parseTrNumber } from './format';
@@ -23,12 +23,17 @@ export interface AnalysisDraft {
   A1: string;
   A2: string;
   i: string;
-  h: string;
-  hPeriod: HPeriod;
+  /** Stok bulundurma maliyetinin hesaplandığı stok düzeyi: ortalama (Ī) veya en büyük (I_enb) */
+  stockBasis: StockBasis;
   tiers: TierDraft[];
+  /**
+   * Eski sürümde girilmiş birim depolama maliyeti (h > 0) kaldırıldıysa kullanıcıya gösterilen
+   * değerin metni (ör. "0,1 TL/adet/ay"); yoksa boş.
+   */
+  legacyH: string;
 }
 
-export type FieldKey = 'D' | 'A1' | 'A2' | 'i' | 'h' | 'customUnitLabel';
+export type FieldKey = 'D' | 'A1' | 'A2' | 'i' | 'customUnitLabel';
 
 export interface ValidationResult {
   ok: boolean;
@@ -44,15 +49,14 @@ export function newTierId(): string {
   return `k${Date.now().toString(36)}${idCounter}`;
 }
 
-/** Yeni analizin birim, para birimi ve h dönemi varsayılanları (Ayarlar'dan gelir) */
+/** Yeni analizin birim ve para birimi varsayılanları (Ayarlar'dan gelir) */
 export interface DraftDefaults {
   unit: Unit;
   customUnitLabel: string;
   currency: Currency;
-  hPeriod: HPeriod;
 }
 
-export const BUILTIN_DEFAULTS: DraftDefaults = { unit: 'adet', customUnitLabel: '', currency: 'TRY', hPeriod: 'yillik' };
+export const BUILTIN_DEFAULTS: DraftDefaults = { unit: 'adet', customUnitLabel: '', currency: 'TRY' };
 
 export function emptyDraft(defaults: DraftDefaults = BUILTIN_DEFAULTS): AnalysisDraft {
   return {
@@ -65,9 +69,9 @@ export function emptyDraft(defaults: DraftDefaults = BUILTIN_DEFAULTS): Analysis
     A1: '',
     A2: '0',
     i: '',
-    h: '0',
-    hPeriod: defaults.hPeriod,
+    stockBasis: 'ortalama',
     tiers: [{ id: newTierId(), upper: '', unlimited: true, price: '' }],
+    legacyH: '',
   };
 }
 
@@ -76,7 +80,7 @@ export function emptyDraft(defaults: DraftDefaults = BUILTIN_DEFAULTS): Analysis
  * tamamlanır, tanınmayan birim veya para birimi varsayılana döner.
  */
 export function normalizeDraft(raw: unknown): AnalysisDraft {
-  const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<AnalysisDraft>;
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<AnalysisDraft> & { h?: unknown; hPeriod?: unknown };
   const base = emptyDraft();
   const str = (v: unknown, fb: string) => (typeof v === 'string' ? v : fb);
   const unit = d.unit === 'ozel' || unitDef(String(d.unit)) ? (d.unit as Unit) : base.unit;
@@ -99,10 +103,22 @@ export function normalizeDraft(raw: unknown): AnalysisDraft {
     A1: str(d.A1, ''),
     A2: str(d.A2, '0'),
     i: str(d.i, ''),
-    h: str(d.h, '0'),
-    hPeriod: d.hPeriod === 'aylik' ? 'aylik' : 'yillik',
+    stockBasis: d.stockBasis === 'enb' ? 'enb' : 'ortalama',
     tiers: tiers.length ? tiers : base.tiers,
+    legacyH: typeof d.legacyH === 'string' ? d.legacyH : legacyHText(d, unit, currency),
   };
+}
+
+/**
+ * 1.2.1 ve öncesinde girilebilen birim depolama maliyeti h artık girdi değildir (h = i·V(Q)/Q).
+ * Eski kayıtta h > 0 girilmişse kullanıcıya bildirmek için değerin metnini döndürür; yoksa ''.
+ */
+function legacyHText(d: { h?: unknown; hPeriod?: unknown; customUnitLabel?: unknown }, unit: Unit, currency: Currency): string {
+  if (typeof d.h !== 'string') return '';
+  const v = parseTrNumber(d.h);
+  if (v === null || Number.isNaN(v) || !(v > 0)) return '';
+  const unitLabel = draftUnitLabel({ unit, customUnitLabel: typeof d.customUnitLabel === 'string' ? d.customUnitLabel : '' });
+  return `${d.h.trim()} ${CURRENCY_LABEL[currency]}/${unitLabel}/${d.hPeriod === 'aylik' ? 'ay' : 'yıl'}`;
 }
 
 /** Taslağın birim adı (özel birimde kullanıcının yazdığı ad; boşsa "birim") */
@@ -148,15 +164,19 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
   }
 
   const D = numField(d.D, 'Yıllık gereksinim (D)', 'positive');
-  const A1 = numField(d.A1, 'Sipariş verme maliyeti (A₁)', 'positive');
+  const A1 = numField(d.A1, 'Sipariş verme maliyeti (A₁)', 'nonnegative');
   const A2 = numField(d.A2, 'İlave parti maliyeti (A₂)', 'nonnegative');
-  const i = numField(d.i, 'Stokta bulundurma oranı (i)', 'nonnegative');
-  const h = numField(d.h, 'Birim depolama maliyeti (h)', 'nonnegative');
+  const i = numField(d.i, 'Yıllık stok bulundurma maliyeti oranı (i)', 'positive');
   if (D.error) fieldErrors.D = D.error;
   if (A1.error) fieldErrors.A1 = A1.error;
   if (A2.error) fieldErrors.A2 = A2.error;
   if (i.error) fieldErrors.i = i.error;
-  if (h.error) fieldErrors.h = h.error;
+  // A = A₁ + A₂ > 0: sipariş başına sabit maliyet olmazsa en iyi miktar sıfıra gider.
+  if (A1.value !== null && A2.value !== null && !(A1.value + A2.value > 0)) {
+    const msg = 'A₁ ve A₂ aynı anda sıfır olamaz: A = A₁ + A₂ sıfırdan büyük olmalı.';
+    fieldErrors.A1 = msg;
+    fieldErrors.A2 = msg;
+  }
 
   const tierErrors: ValidationResult['tierErrors'] = d.tiers.map(() => ({}));
   const tiers: TierInput[] = [];
@@ -207,17 +227,6 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
     tiers.push({ upper, price: price ?? 0 });
   });
 
-  // icⱼ + h > 0 kontrolü (fiyatlar artmadığından en küçük değer son kademededir)
-  if (i.value !== null && h.value !== null && tiersOk) {
-    const hAnnual = d.hPeriod === 'aylik' ? h.value * 12 : h.value;
-    const minDenom = Math.min(...tiers.map((t) => (i.value as number) / 100 * t.price + hAnnual));
-    if (!(minDenom > 0)) {
-      const msg = 'i ve h aynı anda sıfır olamaz: her kademede icⱼ + h pozitif olmalı.';
-      fieldErrors.i = fieldErrors.i ?? msg;
-      fieldErrors.h = fieldErrors.h ?? msg;
-    }
-  }
-
   const ok = Object.keys(fieldErrors).length === 0 && tiersOk && generalErrors.length === 0;
   const input: ModelInput | null = ok
     ? {
@@ -229,8 +238,7 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
         A1: A1.value as number,
         A2: A2.value as number,
         iPercent: i.value as number,
-        h: h.value as number,
-        hPeriod: d.hPeriod,
+        stockBasis: d.stockBasis === 'enb' ? 'enb' : 'ortalama',
         tiers,
       }
     : null;

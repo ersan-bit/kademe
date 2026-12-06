@@ -1,6 +1,6 @@
 // Program ayarları: bu bilgisayarda (yerel depoda) saklanır. Tema ayrıca theme.ts'tedir.
 import { useSyncExternalStore } from 'react';
-import type { Currency, HPeriod, Unit } from '../engine/types';
+import type { Currency, Unit } from '../engine/types';
 import { CURRENCY_LABEL, unitDef } from '../engine/types';
 import { setMoneyDigits } from '../engine/format';
 import type { DraftDefaults } from '../engine/validate';
@@ -16,7 +16,6 @@ export interface Settings {
   defaultUnit: Unit;
   defaultCustomUnitLabel: string;
   defaultCurrency: Currency;
-  defaultHPeriod: HPeriod;
   /** Rapor bilgileri (PDF ve Excel) */
   preparedBy: string;
   organization: string;
@@ -30,7 +29,6 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultUnit: 'adet',
   defaultCustomUnitLabel: '',
   defaultCurrency: 'TRY',
-  defaultHPeriod: 'yillik',
   preparedBy: '',
   organization: '',
   moneyDigits: 2,
@@ -52,7 +50,6 @@ export function sanitizeSettings(raw: unknown): Settings {
     defaultUnit: r.defaultUnit === 'ozel' || unitDef(String(r.defaultUnit)) ? (r.defaultUnit as Unit) : d.defaultUnit,
     defaultCustomUnitLabel: str(r.defaultCustomUnitLabel, d.defaultCustomUnitLabel, 16),
     defaultCurrency: typeof r.defaultCurrency === 'string' && r.defaultCurrency in CURRENCY_LABEL ? (r.defaultCurrency as Currency) : d.defaultCurrency,
-    defaultHPeriod: r.defaultHPeriod === 'aylik' ? 'aylik' : 'yillik',
     preparedBy: str(r.preparedBy, d.preparedBy),
     organization: str(r.organization, d.organization),
     moneyDigits: r.moneyDigits === 0 ? 0 : 2,
@@ -107,7 +104,6 @@ export function draftDefaults(s: Settings = current): DraftDefaults {
     unit: s.defaultUnit,
     customUnitLabel: s.defaultCustomUnitLabel,
     currency: s.defaultCurrency,
-    hPeriod: s.defaultHPeriod,
   };
 }
 

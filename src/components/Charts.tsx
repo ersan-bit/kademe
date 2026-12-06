@@ -118,7 +118,9 @@ export function CostCharts({ result, height = 300, printWidth }: { result: Optim
           <strong>
             Yıllık toplam maliyet <Tex math="K(Q)" />
           </strong>
-          <span className="muted">Pozitif sipariş miktarları için, {cur}/yıl</span>
+          <span className="muted">
+            Pozitif sipariş miktarları için, {cur}/yıl; stok bulundurma maliyeti {params.stockBasis === 'enb' ? 'en büyük stok (I_enb = Q)' : 'ortalama stok (Ī = Q/2)'} üzerinden
+          </span>
         </figcaption>
         {frame(
             <LineChart {...size} data={kPoints} margin={{ top: 22, right: 18, bottom: 26, left: 18 }}>

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { CircleAlert, CircleCheck, Copy, FolderOpen, Lightbulb, Save, Scale, Trash2 } from 'lucide-react';
-import { Section, draftTitle } from '../components/common';
+import { Section, draftTitle, stockName, texStockLevel } from '../components/common';
 import { Tex } from '../components/Tex';
 import { buildCommentary } from '../engine/commentary';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
@@ -186,12 +186,20 @@ export function ScenariosScreen() {
                         </td>
                         <td>
                           <strong>{sc.name}</strong>
+                          {sc.draft.legacyH && (
+                            <div className="warn-text legacy-note">
+                              Eski kayıttaki h değeri ({sc.draft.legacyH}) kaldırıldı; sonuç yalnız i ile hesaplandı.
+                            </div>
+                          )}
                         </td>
                         <td>
                           {sc.draft.productName || '—'} {sc.draft.productCode && <span className="code-chip">{sc.draft.productCode}</span>}
                         </td>
                         <td className="c">
                           {draftUnitLabel(sc.draft)} / {cur}
+                          <div className="muted basis-note">
+                            <Tex math={sc.draft.stockBasis === 'enb' ? 'I_{enb}' : '\\bar I'} /> {sc.draft.stockBasis === 'enb' ? 'en büyük stok' : 'ortalama stok'}
+                          </div>
                         </td>
                         <td className="r num">{a ? fmt(a.params.D, 0, 2) : '—'}</td>
                         <td className="r num">{a ? fmt(a.result.best.Q, 0, a.params.decimals) : <span className="warn-text">geçersiz</span>}</td>
@@ -253,13 +261,22 @@ export function sameProduct(x: Scenario, y: Scenario): boolean {
   return codeOf(x) !== '' && codeOf(x) === codeOf(y);
 }
 
-/** Karşılaştırmayı engelleyen ürün kodu sorunu; sorun yoksa null */
-function productBlock(A: Scenario, B: Scenario): string | null {
+/** İki senaryoda stok maliyeti aynı yöntemle (Ī veya I_enb) mi hesaplanıyor? */
+export function sameBasis(x: Scenario, y: Scenario): boolean {
+  return x.draft.stockBasis === y.draft.stockBasis;
+}
+
+const basisWords = (x: Scenario) => (x.draft.stockBasis === 'enb' ? 'en büyük stok (I_enb) üzerinden' : 'ortalama stok (Ī) üzerinden');
+
+/** Karşılaştırmayı engelleyen sorun (ürün kodu veya stok maliyeti hesaplama yöntemi); sorun yoksa null */
+function compareBlock(A: Scenario, B: Scenario): string | null {
   const missing = [A, B].filter((x) => codeOf(x) === '').map((x) => `“${x.name}”`);
   if (missing.length)
     return `Karşılaştırma yapılamaz: ${missing.join(' ve ')} senaryosunun ürün kodu girilmemiş. Senaryo karşılaştırması yalnız aynı ürün için anlamlıdır; iki senaryoda da aynı ürün kodu bulunmalıdır.`;
   if (!sameProduct(A, B))
     return `Karşılaştırma yapılamaz: seçilen senaryolar farklı ürünlere ait (${codeOf(A)} / ${codeOf(B)}). Senaryo karşılaştırması yalnız aynı ürün için anlamlıdır; aynı ürün koduna sahip iki senaryo seçin.`;
+  if (!sameBasis(A, B))
+    return `Karşılaştırma yapılamaz: seçilen senaryolarda stok maliyeti farklı yöntemle hesaplanıyor (A: ${basisWords(A)}, B: ${basisWords(B)}). Maliyetler farklı esasla hesaplandığından karşılaştırma yalnız stok maliyeti aynı yöntemle hesaplanan senaryolar arasında yapılır.`;
   return null;
 }
 
@@ -271,16 +288,21 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
   // Varsayılan temel: aynı üründen eşi olan en eski senaryo (liste en yeniden eskiye sıralı)
   const oldestFirst = [...valid].reverse();
   const defaultA =
-    oldestFirst.find((x) => valid.some((y) => sameKind(x, y) && sameProduct(x, y))) ?? oldestFirst.find((x) => valid.some((y) => sameKind(x, y))) ?? valid[0];
+    oldestFirst.find((x) => valid.some((y) => sameKind(x, y) && sameProduct(x, y) && sameBasis(x, y))) ??
+    oldestFirst.find((x) => valid.some((y) => sameKind(x, y))) ??
+    valid[0];
   const A = valid.find((x) => x.id === aId) ?? defaultA;
   const compatible = (x: Scenario) => !!A && sameKind(A, x);
-  const B = valid.find((x) => x.id === bId && compatible(x)) ?? valid.find((x) => compatible(x) && !!A && sameProduct(A, x)) ?? valid.find(compatible);
+  const B =
+    valid.find((x) => x.id === bId && compatible(x)) ??
+    valid.find((x) => compatible(x) && !!A && sameProduct(A, x) && sameBasis(A, x)) ??
+    valid.find(compatible);
 
   if (valid.length < 2) {
     return (
       <Section title="Senaryo karşılaştırma">
         <p className="muted">
-          Karşılaştırma için aynı ürün kodu, birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Bir analizi kaydedin, “Kopyasını düzenle” ile talebi, fiyatları veya stokta bulundurma oranını değiştirip ikinci senaryo olarak kaydedin.
+          Karşılaştırma için aynı ürün kodu, birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Bir analizi kaydedin, “Kopyasını düzenle” ile talebi, fiyatları veya yıllık stok bulundurma maliyeti oranını değiştirip ikinci senaryo olarak kaydedin.
         </p>
       </Section>
     );
@@ -288,11 +310,12 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
 
   const a = A ? analyses.get(A.id) : null;
   const b = B ? analyses.get(B.id) : null;
-  const optLabel = (x: Scenario) => `${x.name} (${codeOf(x) || 'ürün kodu yok'}; ${draftUnitLabel(x.draft)}, ${CURRENCY_LABEL[x.draft.currency]})`;
-  const block = A && B ? productBlock(A, B) : null;
+  const optLabel = (x: Scenario) =>
+    `${x.name} (${codeOf(x) || 'ürün kodu yok'}; ${draftUnitLabel(x.draft)}, ${CURRENCY_LABEL[x.draft.currency]}; ${x.draft.stockBasis === 'enb' ? 'en büyük stok' : 'ortalama stok'})`;
+  const block = A && B ? compareBlock(A, B) : null;
 
   return (
-    <Section title="Senaryo karşılaştırma" description="Aynı ürüne ait iki teklifi veya senaryoyu seçin: önce yönetici yorumu hangi seçeneğin neden tercih edilmesi gerektiğini anlatır, altındaki tablo bütün göstergeleri ve değişimleri verir. Karşılaştırma yalnız aynı ürün için anlamlıdır; bu yüzden yalnız ürün kodu aynı olan (ve aynı birim ile para birimindeki) senaryolar karşılaştırılır.">
+    <Section title="Senaryo karşılaştırma" description="Aynı ürüne ait iki teklifi veya senaryoyu seçin: önce yönetici yorumu hangi seçeneğin neden tercih edilmesi gerektiğini anlatır, altındaki tablo bütün göstergeleri ve değişimleri verir. Karşılaştırma yalnız aynı ürün için anlamlıdır; bu yüzden yalnız ürün kodu aynı olan (ve aynı birim, para birimi ve stok maliyeti hesaplama yöntemindeki) senaryolar karşılaştırılır.">
       <div className="grid-2 compare-pick">
         <div className="field">
           <label className="field-label" htmlFor="cmpA">
@@ -412,12 +435,13 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
     { section: 'Girdiler', label: 'Yıllık gereksinim', sym: 'D', va: a.params.D, vb: b.params.D, f: (n) => fmt(n, 0, 2), unit: `${unit}/yıl` },
     { label: 'Sipariş verme maliyeti', sym: 'A_1', va: a.params.A1, vb: b.params.A1, f: fmtMoney, unit: `${cur}/sipariş` },
     { label: 'İlave parti maliyeti', sym: 'A_2', va: a.params.A2, vb: b.params.A2, f: fmtMoney, unit: `${cur}/sipariş` },
-    { label: 'Stokta bulundurma oranı', sym: 'i', va: a.params.i, vb: b.params.i, f: (n) => fmtPct(n, 2), unit: '/yıl' },
-    { label: 'Birim depolama maliyeti', sym: 'h', va: a.params.h, vb: b.params.h, f: (n) => fmt(n, 2, 4), unit: `${cur}/${unit}/yıl` },
+    { label: 'Yıllık stok bulundurma maliyeti oranı', sym: 'i', va: a.params.i, vb: b.params.i, f: (n) => fmtPct(n, 2), unit: '/yıl' },
+    { label: 'Stok maliyeti hesaplama yöntemi', va: stockName(a.params), vb: stockName(b.params) },
     { label: 'Fiyat teklifi', sym: 'N_j : c_j', va: offer(a), vb: offer(b) },
     { section: 'Sonuç', label: 'Önerilen sipariş miktarı', sym: 'Q^*', va: a.result.best.Q, vb: b.result.best.Q, f: q, unit },
     { label: 'Yıllık toplam maliyet', sym: 'K(Q^*)', va: a.result.best.cost.total, vb: b.result.best.cost.total, f: fmtMoney, unit: `${cur}/yıl`, good: 'low' },
-    { label: 'Ortalama stok', sym: 'Q^*/2', va: a.result.best.cost.avgStock, vb: b.result.best.cost.avgStock, f: q, unit },
+    { label: stockName(a.params), sym: texStockLevel(a.params, 'Q^*').replace('\\dfrac', '\\tfrac'), va: a.result.best.cost.stock, vb: b.result.best.cost.stock, f: q, unit },
+    { label: 'Yıllık birim stok bulundurma maliyeti', sym: 'h(Q^*)', va: a.result.best.cost.hQ, vb: b.result.best.cost.hQ, f: (n) => fmt(n, 2, 4), unit: `${cur}/${unit}/yıl` },
     { label: 'Yıllık sipariş sayısı', sym: 'D/Q^*', va: a.result.best.cost.ordersPerYear, vb: b.result.best.cost.ordersPerYear, f: (n) => fmt(n, 2, 2), unit: 'sipariş/yıl' },
     { label: 'Ortalama birim maliyet', sym: '\\bar{c}(Q^*)', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
     { label: 'Q*’ın düştüğü kademe aralığı', va: `${a.result.bestTier.j}. kademe aralığı`, vb: `${b.result.bestTier.j}. kademe aralığı` },

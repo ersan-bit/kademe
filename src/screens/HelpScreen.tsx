@@ -32,23 +32,32 @@ function Tip({ children, kind = 'tip' }: { children: ReactNode; kind?: 'tip' | '
   return <p className={`help-tip ${kind}`}>{children}</p>;
 }
 
-const GLOSSARY: { term: string; sym?: string; meaning: string; example: string }[] = [
-  { term: 'Yıllık gereksinim', sym: 'D', meaning: 'Ürünün bir yılda kullanılacak (veya satılacak) toplam miktarı.', example: 'Yılda 8.000 koli kullanılıyor: D = 8.000 adet/yıl' },
-  { term: 'Sipariş verme maliyeti', sym: 'A_1', meaning: 'Kaç adet alınırsa alınsın, her sipariş için bir kez ödenen sabit tutar: yazışma, sipariş formu, nakliye çağırma vb.', example: 'Her sipariş 400 TL: A₁ = 400 TL/sipariş' },
-  { term: 'İlave parti maliyeti', sym: 'A_2', meaning: 'Her siparişte ek olarak ödenen sabit tutar: teslim alma, kalite kontrol, kabul işlemleri. Yoksa 0.', example: 'Her teslimatta kalite kontrol 50 TL: A₂ = 50 TL/sipariş' },
-  { term: 'Stokta bulundurma oranı', sym: 'i', meaning: 'Stokta bekleyen malın değerinin yılda yüzde kaçı kadar maliyet oluştuğu: bağlanan paranın faizi, sigorta, eskime.', example: '%20: 100 TL’lik mal bir yıl stokta beklerse 20 TL maliyet doğurur' },
-  { term: 'Birim depolama maliyeti', sym: 'h', meaning: 'Malın değerinden bağımsız olarak bir birimi bir dönem depolamanın maliyeti: raf, alan, kira payı. Aylık girilirse program yıllığa çevirir. Yoksa 0.', example: 'Bir koli için ayda 0,10 TL: yılda 1,20 TL' },
-  { term: 'Sipariş miktarı', sym: 'Q', meaning: 'Bir siparişte alınan miktar. Programın bulmaya çalıştığı büyüklüktür.', example: 'Her seferinde 3.000 koli' },
-  { term: 'Fiyat kademesi', meaning: 'Tedarikçinin teklifindeki her miktar aralığı ve o aralığa uyguladığı birim fiyat.', example: '0–500 adet: 50 TL; 500–1.000 adet: 47 TL; 1.000 üzeri: 44 TL' },
-  { term: 'Kademe üst sınırı (fiyat kırılma noktası)', sym: 'N_j', meaning: 'Bir kademenin bittiği ve fiyatın değiştiği miktar. Son kademenin üst sınırı yoktur (∞).', example: 'N₁ = 500, N₂ = 1.000' },
-  { term: 'Kademe birim fiyatı', sym: 'c_j', meaning: 'Yalnız j. kademe aralığına düşen birimlere uygulanan fiyat.', example: 'c₂ = 47 TL/adet' },
-  { term: 'Siparişin toplam tutarı', sym: 'V(Q)', meaning: 'Q birimlik bir siparişte tedarikçiye ödenen para: her aralığa düşen miktar kendi fiyatıyla çarpılıp toplanır.', example: 'V(1.200) = 57.300 TL (aşağıdaki örneğe bakın)' },
-  { term: 'Ortalama birim maliyet', sym: '\\bar{c}(Q)', meaning: 'Siparişin toplam tutarının miktara bölümü: bir birimin ortalamada kaça geldiği.', example: '57.300 / 1.200 = 47,75 TL/adet' },
-  { term: 'Yıllık toplam maliyet', sym: 'K(Q)', meaning: 'Q birimlik siparişlerle bir yıl çalışmanın toplam maliyeti: sipariş, satın alma, stokta bulundurma ve depolama maliyetlerinin toplamı.', example: 'K(3.000) = 378.850 TL/yıl' },
-  { term: 'Önerilen sipariş miktarı', sym: 'Q^*', meaning: 'Yıllık toplam maliyeti en düşük yapan sipariş miktarı. Programın ana sonucudur.', example: 'Q* = 3.000 adet' },
-  { term: 'Ortalama stok', sym: 'Q^*/2', meaning: 'Stok, sipariş gelince Q’ya çıkar ve sıfıra kadar düzenli azalır; ortalaması Q/2’dir.', example: '3.000 / 2 = 1.500 adet' },
-  { term: 'Teorik miktar', sym: 'Q_j^{\\circ}', meaning: 'j. kademenin fiyat yapısı geçerli olsaydı maliyeti en düşük yapacak miktar. Hesap adımlarında ara sonuçtur.', example: 'Örnek analizde 3. kademe için Q₃° = 3.000' },
-  { term: 'İndirimsiz alım', meaning: 'Karşılaştırma için: tedarikçi hiç indirim yapmasa ve her birime ilk kademe fiyatını uygulasa en iyi sonuç ne olurdu?', example: 'Bütün birimler 50 TL olsaydı en iyi miktar 849 adet olurdu' },
+const GLOSSARY: { term: string; sym?: string; meaning: string; unit: string; example: string }[] = [
+  { term: 'Yıllık gereksinim', sym: 'D', meaning: 'Ürünün bir yılda kullanılacak (veya satılacak) toplam miktarı. Sıfırdan büyük olmalı.', unit: 'birim/yıl', example: 'Yılda 8.000 koli: D = 8.000 adet/yıl' },
+  { term: 'Sipariş verme maliyeti', sym: 'A_1', meaning: 'Kaç birim alınırsa alınsın, her sipariş için bir kez ödenen sabit tutar: yazışma, sipariş formu, nakliye çağırma vb. Negatif olamaz.', unit: 'para birimi/sipariş', example: 'Her sipariş 400 TL: A₁ = 400 TL/sipariş' },
+  { term: 'İlave parti maliyeti', sym: 'A_2', meaning: 'Her siparişte ek olarak ödenen sabit tutar: teslim alma, kalite kontrol, kabul işlemleri. Yoksa 0; negatif olamaz.', unit: 'para birimi/sipariş', example: 'Her teslimatta kalite kontrol 50 TL: A₂ = 50 TL/sipariş' },
+  { term: 'Toplam sipariş maliyeti', sym: 'A', meaning: 'Sipariş başına toplam sabit maliyet: A = A₁ + A₂. Sıfırdan büyük olmalı (A₁ ve A₂ aynı anda sıfır olamaz).', unit: 'para birimi/sipariş', example: 'A = 400 + 50 = 450 TL/sipariş' },
+  { term: 'Yıllık stok bulundurma maliyeti oranı', sym: 'i', meaning: 'Stokta bekleyen malın değerinin yılda yüzde kaçı kadar stok bulundurma maliyeti oluştuğu. Sermaye (bağlanan paranın faizi), depolama, sigorta, eskime ve diğer bütün stok bulundurma maliyetlerini kapsar. Sıfırdan büyük olmalı.', unit: '1/yıl (yüzde olarak girilir)', example: '%20: 100 TL’lik mal bir yıl stokta beklerse 20 TL maliyet doğurur' },
+  { term: 'Sipariş miktarı', sym: 'Q', meaning: 'Bir siparişte alınan miktar. Programın bulmaya çalıştığı büyüklüktür.', unit: 'birim/sipariş', example: 'Her seferinde 3.000 koli' },
+  { term: 'Fiyat kademesi', sym: 'j', meaning: 'Tedarikçinin teklifindeki her miktar aralığı ve o aralığa uyguladığı birim fiyat; j kademe numarasıdır (1, 2, …).', unit: 'birimsiz', example: '0–500 adet: 50 TL; 500–1.000 adet: 47 TL; 1.000 üzeri: 44 TL' },
+  { term: 'Kademe üst sınırı (fiyat kırılma noktası)', sym: 'N_j', meaning: 'j. kademenin bittiği ve fiyatın değiştiği kümülatif miktar. N₀ = 0; son kademenin üst sınırı yoktur (∞).', unit: 'birim', example: 'N₀ = 0, N₁ = 500, N₂ = 1.000, N₃ = ∞' },
+  { term: 'Kademe birim fiyatı', sym: 'c_j', meaning: 'Yalnız j. kademe aralığına düşen birimlere uygulanan fiyat. Sıfırdan büyük olmalı; sonraki kademede yükselmez.', unit: 'para birimi/birim', example: 'c₂ = 47 TL/adet' },
+  { term: 'Siparişin toplam tutarı', sym: 'V(Q)', meaning: 'Q birimlik bir siparişte tedarikçiye ödenen para: V(Q) = V(Nⱼ₋₁) + cⱼ(Q − Nⱼ₋₁); her aralığa düşen miktar kendi fiyatıyla çarpılıp toplanır.', unit: 'para birimi/sipariş', example: 'V(1.200) = 57.300 TL (aşağıdaki örneğe bakın)' },
+  { term: 'Önceki sınıra kadar tutar', sym: 'V(N_{j-1})', meaning: 'j. kademenin alt sınırına kadar olan miktarın tutarı: V(Nⱼ₋₁) = Σₖ₌₁ʲ⁻¹ cₖ(Nₖ − Nₖ₋₁); V(N₀) = 0.', unit: 'para birimi', example: 'V(N₂) = 50 × 500 + 47 × 500 = 48.500 TL' },
+  { term: 'Kademeye özgü sabit kısım', sym: 'V(N_{j-1}) - c_j N_{j-1}', meaning: 'j. kademe aralığında V(Q) = cⱼQ + [V(Nⱼ₋₁) − cⱼNⱼ₋₁] yazılır; köşeli parantezdeki terim A ile birlikte Qⱼ⁰ formülüne girer. Fiyatlar artmadığından sıfır veya pozitiftir.', unit: 'para birimi', example: '3. kademe: 48.500 − 44 × 1.000 = 4.500 TL' },
+  { term: 'Ortalama birim maliyet', sym: '\\bar{c}(Q)', meaning: 'Siparişin toplam tutarının miktara bölümü: c̄(Q) = V(Q)/Q; bir birimin ortalamada kaça geldiği.', unit: 'para birimi/birim', example: '57.300 / 1.200 = 47,75 TL/adet' },
+  { term: 'Yıllık birim stok bulundurma maliyeti', sym: 'h(Q)', meaning: 'Bir birimi bir yıl stokta tutmanın maliyeti. Girdi değildir; program h(Q) = i·c̄(Q) = i·V(Q)/Q ile hesaplar. Bu yüzden depolama gibi maliyetler ayrıca girilmez, i oranının içindedir.', unit: 'para birimi/birim/yıl', example: 'h(1.200) = 0,20 × 47,75 = 9,55 TL/adet/yıl' },
+  { term: 'Ortalama stok', sym: '\\bar I', meaning: 'Stok, sipariş gelince Q’ya çıkar ve sıfıra kadar düzenli azalır; ortalaması Ī = Q/2’dir. İşletme stok maliyetini ortalama stok üzerinden hesaplıyorsa kullanılır.', unit: 'birim', example: 'Q = 3.000 için Ī = 1.500 adet' },
+  { term: 'En büyük stok', sym: 'I_{enb}', meaning: 'Sipariş teslim alındığı anda ulaşılan en yüksek stok: I_enb = Q. İşletme stok maliyetini en büyük stok üzerinden hesaplıyorsa kullanılır.', unit: 'birim', example: 'Q = 3.000 için I_enb = 3.000 adet' },
+  { term: 'Yıllık stok bulundurma maliyeti', sym: 'h(Q)\\,\\bar I \\text{ veya } h(Q)\\,I_{enb}', meaning: 'Seçilen yönteme göre: ortalama stok üzerinden h(Q)·Ī = i·V(Q)/2, en büyük stok üzerinden h(Q)·I_enb = i·V(Q).', unit: 'para birimi/yıl', example: 'Ī ile: 0,20 × 136.500 / 2 = 13.650 TL/yıl' },
+  { term: 'Yıllık sipariş sayısı', sym: 'D/Q', meaning: 'Bir yılda verilen sipariş sayısı.', unit: 'sipariş/yıl', example: '8.000 / 3.000 = 2,67 sipariş/yıl' },
+  { term: 'Yıllık toplam maliyet', sym: 'K(Q)', meaning: 'Q birimlik siparişlerle bir yıl çalışmanın toplam maliyeti; dört bağımsız kalemin toplamı: sipariş verme A₁D/Q, ilave parti A₂D/Q, satın alma D·V(Q)/Q ve stok bulundurma (i·V(Q)/2 veya i·V(Q)).', unit: 'para birimi/yıl', example: 'K(3.000) = 378.850 TL/yıl (ortalama stok ile)' },
+  { term: 'Kademeye özgü maliyet fonksiyonu', sym: 'K_j(Q)', meaning: 'K(Q)’nun j. kademe aralığındaki (Nⱼ₋₁ < Q ≤ Nⱼ) yazılışı; V(Q) yerine V(Nⱼ₋₁) + cⱼ(Q − Nⱼ₋₁) konur.', unit: 'para birimi/yıl', example: 'Çözüm adımları ekranının 2. bölümüne bakın' },
+  { term: 'Birinci türev', sym: "K_j'(Q)", meaning: 'Kⱼ(Q)’nun Q’ya göre türevi; sıfıra eşitlendiği nokta Qⱼ⁰’dır.', unit: 'para birimi/yıl/birim', example: '' },
+  { term: 'İkinci türev', sym: "K_j''(Q)", meaning: 'Kⱼ(Q)’nun ikinci türevi: 2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/Q³. Pozitif olduğundan Qⱼ⁰ kademe içinde en düşük maliyeti verir.', unit: 'para birimi/yıl/birim²', example: '' },
+  { term: 'Teorik ekonomik sipariş miktarı', sym: 'Q_j^{0}', meaning: 'j. kademenin fiyat yapısıyla maliyeti en düşük yapan miktar; ortalama stokta √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(icⱼ)}, en büyük stokta √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(icⱼ)}. Yalnız kendi aralığına düşerse geçerli çözümdür.', unit: 'birim', example: 'Örnek analizde Q₃⁰ = 3.000' },
+  { term: 'Önerilen sipariş miktarı', sym: 'Q^*', meaning: 'Yıllık toplam maliyeti en düşük yapan sipariş miktarı. Programın ana sonucudur.', unit: 'birim/sipariş', example: 'Q* = 3.000 adet' },
+  { term: 'İndirimsiz alım', sym: 'K_{\\text{ref}}', meaning: 'Karşılaştırma için: tedarikçi hiç indirim yapmasa ve her birime ilk kademe fiyatını uygulasa en iyi sonuç ne olurdu?', unit: 'para birimi/yıl', example: 'Bütün birimler 50 TL olsaydı en iyi miktar 849 adet olurdu' },
 ];
 
 export function HelpScreen() {
@@ -155,11 +164,15 @@ export function HelpScreen() {
             modele <em>tüm birimlere indirim</em> denir ve KADEME’nin konusu değildir.
           </Tip>
           <p>Programdaki formüller bu hesabı yazar:</p>
-          <Tex block math="V(Q) = V(N_{j-1}) + c_j\,(Q - N_{j-1}), \qquad V(0) = 0" />
-          <Tex block math="K(Q) = \frac{A_1 D}{Q} + \frac{A_2 D}{Q} + \frac{D\,V(Q)}{Q} + \frac{i\,V(Q)}{2} + \frac{h\,Q}{2}" />
+          <Tex block math="V(Q) = V(N_{j-1}) + c_j\,(Q - N_{j-1}), \qquad N_0 = 0,\; V(N_0) = 0" />
+          <Tex block math="\bar c(Q) = \frac{V(Q)}{Q}, \qquad h(Q) = i\,\bar c(Q) = \frac{i\,V(Q)}{Q}" />
+          <p>İşletme stok maliyetini ortalama stok (<Tex math="\bar I = Q/2" />) üzerinden hesaplıyorsa:</p>
+          <Tex block math="K(Q) = \frac{[A + V(Q)]\,D}{Q} + \frac{i\,V(Q)}{2} = \frac{A_1 D}{Q} + \frac{A_2 D}{Q} + \frac{D\,V(Q)}{Q} + \frac{i\,V(Q)}{2}" />
+          <p>En büyük stok (<Tex math="I_{enb} = Q" />) üzerinden hesaplıyorsa:</p>
+          <Tex block math="K(Q) = \frac{[A + V(Q)]\,D}{Q} + i\,V(Q) = \frac{A_1 D}{Q} + \frac{A_2 D}{Q} + \frac{D\,V(Q)}{Q} + i\,V(Q)" />
           <p>
-            Yıllık toplam maliyetin kalemleri soldan sağa: sipariş verme, ilave parti, satın alma, stokta bulundurma ve depolama maliyeti. Q büyüdükçe ilk ikisi azalır (daha az sipariş), son
-            ikisi artar (daha çok stok); satın alma maliyeti ise indirimle azalır. Program bütün bu etkileri birlikte hesaba katar.
+            Yıllık toplam maliyet dört bağımsız kalemden oluşur: sipariş verme, ilave parti, satın alma ve stok bulundurma maliyeti; hiçbir gider iki kez toplanmaz. Q büyüdükçe ilk ikisi
+            azalır (daha az sipariş), stok bulundurma maliyeti artar (daha çok stok); satın alma maliyeti ise indirimle azalır. Program bütün bu etkileri birlikte hesaba katar.
           </p>
           <p className="muted small">
             Modelin varsayımları: talep yıl boyunca sabit hızla oluşur, her sipariş tek seferde teslim alınır, stoksuz kalmaya izin verilmez, fiyatlar bir sonraki kademede yükselmez.
@@ -178,6 +191,7 @@ export function HelpScreen() {
               <tr>
                 <th>Kavram</th>
                 <th>Anlamı</th>
+                <th>Birimi</th>
                 <th>Örnek</th>
               </tr>
             </thead>
@@ -188,7 +202,8 @@ export function HelpScreen() {
                     <strong>{g.term}</strong> {g.sym && <Tex math={g.sym} className="row-sym" />}
                   </td>
                   <td>{g.meaning}</td>
-                  <td className="muted">{g.example}</td>
+                  <td className="nowrap">{g.unit}</td>
+                  <td className="muted">{g.example || '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -225,11 +240,14 @@ export function HelpScreen() {
               <strong>İlave parti maliyeti (A₂)</strong>: her teslimatta ek olarak oluşan sabit tutar (kalite kontrol, kabul). Yoksa 0 bırakın.
             </li>
             <li>
-              <strong>Stokta bulundurma oranı (i)</strong>: yüzde olarak yazın; %20 için 20 yazmanız yeterli. Program 0,20’ye çevirir.
+              <strong>Yıllık stok bulundurma maliyeti oranı (i)</strong>: yüzde olarak yazın; %20 için 20 yazmanız yeterli. Program 0,20’ye çevirir. Bu oran sermaye, depolama,
+              sigorta, eskime ve diğer bütün stok bulundurma maliyetlerini kapsar; sıfırdan büyük olmalıdır. Yıllık birim stok bulundurma maliyeti ayrıca girilmez, program{' '}
+              <Tex math="h(Q) = i\,\bar c(Q) = i\,V(Q)/Q" /> ile hesaplar.
             </li>
             <li>
-              <strong>Birim depolama maliyeti (h)</strong>: bir birimi depolamanın maliyeti; yanındaki düğmeyle aylık mı yıllık mı girdiğinizi seçin. Yoksa 0 bırakın. Ancak <em>i</em> ve{' '}
-              <em>h</em> ikisi birden 0 olamaz; o zaman stok tutmanın maliyeti olmaz ve model çözülemez.
+              <strong>İşletme stok maliyetlerini nasıl hesaplıyor?</strong>: <em>Ortalama stok (<Tex math="\bar I" />) üzerinden</em> seçilirse yıllık stok bulundurma maliyeti{' '}
+              <Tex math="h(Q)\,\bar I = i\,V(Q)/2" />, <em>en büyük stok (<Tex math="I_{enb}" />) üzerinden</em> seçilirse <Tex math="h(Q)\,I_{enb} = i\,V(Q)" /> olur. Bütün formüller,
+              çözüm adımları, grafikler ve raporlar seçime göre hesaplanır.
             </li>
           </Steps>
           <Tip>
@@ -299,10 +317,10 @@ export function HelpScreen() {
               göre tasarruf yer alır. Sağdaki basamak grafiğinde vurgulu alan, siparişin her kademe aralığından alınan kısmıdır.
             </li>
             <li>
-              <strong>Göstergeler</strong>: ortalama stok, yıllık sipariş sayısı, bir siparişin tutarı ve ortalama birim maliyet.
+              <strong>Göstergeler</strong>: seçilen yönteme göre ortalama stok (Ī) veya en büyük stok (I<sub>enb</sub>), yıllık sipariş sayısı, bir siparişin tutarı ve ortalama birim maliyet.
             </li>
             <li>
-              <strong>Yıllık maliyet dökümü</strong>: toplam maliyetin beş kaleme dağılımı ve her kalemin payı.
+              <strong>Yıllık maliyet dökümü</strong>: toplam maliyetin dört bağımsız kaleme (sipariş verme, ilave parti, satın alma, stok bulundurma) dağılımı; her kalemde formül, değerlerin yerine yazılması, sonuç, birim ve pay. Altında önerilen miktardaki yıllık birim stok bulundurma maliyeti h(Q*) gösterilir.
             </li>
             <li>
               <strong>Maliyet eğrileri</strong>: farklı sipariş miktarlarında yıllık toplam maliyetin ve sipariş tutarının nasıl değiştiği. Kesikli çizgiler fiyat kırılma noktalarıdır;
@@ -323,12 +341,12 @@ export function HelpScreen() {
         <>
           <p>Bu ekran, sonucun nasıl bulunduğunu formüllerle adım adım gösterir. Ödev veya sınav için elle yaptığınız hesabı kontrol etmekte kullanabilirsiniz.</p>
           <Steps>
-            <li>Girdiler hesaba hazırlanır (yüzde ondalığa, aylık h yıllığa çevrilir).</li>
+            <li>Girdiler hesaba hazırlanır (yüzde ondalığa çevrilir, A = A₁ + A₂ bulunur) ve seçilen stok maliyeti yöntemi yazılır.</li>
             <li>
-              Her kademe için teorik miktar <Tex math="Q_j^{\circ}" /> bulunur. Bu değer o kademenin fiyat yapısıyla maliyeti en düşük yapan miktardır.
+              Her kademe için teorik miktar <Tex math="Q_j^{0}" /> bulunur. Bu değer o kademenin fiyat yapısıyla maliyeti en düşük yapan miktardır.
             </li>
             <li>
-              <strong>Aday tablosu</strong>: her kademenin teorik miktarı <Tex math="Q_j^{\circ}" /> önce kendi aralığına düşüyor mu diye kontrol edilir. Düşmüyorsa o kademe
+              <strong>Aday tablosu</strong>: her kademenin teorik miktarı <Tex math="Q_j^{0}" /> önce kendi aralığına düşüyor mu diye kontrol edilir. Düşmüyorsa o kademe
               için “Uygun çözüm aralığında olmadığı için geçerli çözüm değil.” yazar ve kademe elenir; indirim sınırları ayrıca aday yapılmaz. Aralığa düşen teorik miktar
               sayılabilir birimlerde ondalıklı çıkabilir (ör. 734,6); sipariş tam sayı olacağından bir alt ve bir üst tam sayı (734 ve 735) aday olur. Ölçülebilir birimlerde
               (kg, ton, litre …) teorik miktar olduğu gibi kullanılır. Bütün adaylar aynı <Tex math="K(Q)" /> formülüyle karşılaştırılır; en düşüğü önerilir.
@@ -360,7 +378,8 @@ export function HelpScreen() {
             </li>
             <li>
               <strong>Karşılaştır</strong>: aynı ürüne ait (ürün kodu aynı), aynı birim ve para birimindeki iki senaryoyu seçin. Farklı ürünler karşılaştırılamaz: ürün kodları
-              farklıysa veya girilmemişse kırmızı bir uyarı çıkar ve karşılaştırma yapılmaz. Aynı ürün seçildiğinde önce <strong>yönetici yorumu</strong> çıkar: hangi seçeneğin neden tercih edilmesi
+              farklıysa veya girilmemişse kırmızı bir uyarı çıkar ve karşılaştırma yapılmaz. Stok maliyeti farklı yöntemle (biri ortalama stok, diğeri en büyük stok üzerinden)
+              hesaplanan senaryolar da aynı şekilde karşılaştırılmaz. Aynı ürün seçildiğinde önce <strong>yönetici yorumu</strong> çıkar: hangi seçeneğin neden tercih edilmesi
               gerektiğini, farkın hangi maliyet kaleminden geldiğini, sipariş, stok ve nakde etkisini ve dikkat edilmesi gerekenleri anlatır. Altındaki tablo bütün göstergeleri ve
               değişimleri verir: yeşil iyileşme, kırmızı kötüleşmedir.
             </li>
@@ -434,7 +453,7 @@ export function HelpScreen() {
             <strong>Görünüm ve menü</strong>: açık/koyu tema, animasyonları azaltma, program açılışında yan menünün açık mı kapalı mı geleceği.
           </li>
           <li>
-            <strong>Yeni analiz varsayılanları</strong>: “Yeni analiz”de seçili gelecek birim, para birimi ve h dönemi.
+            <strong>Yeni analiz varsayılanları</strong>: “Yeni analiz”de seçili gelecek birim ve para birimi.
           </li>
           <li>
             <strong>Rapor bilgileri</strong>: raporlarda görünecek hazırlayan ve kurum/ders adı; para tutarlarının ondalık hanesi.
@@ -463,8 +482,19 @@ export function HelpScreen() {
             <dd>Bu koşullarda en iyi miktar ilk kademede kalıyor; tedarikçinin indirimleri yıllık maliyeti düşürmüyor.</dd>
           </div>
           <div>
-            <dt>“i ve h aynı anda sıfır olamaz” hatası</dt>
-            <dd>Stok tutmanın hiçbir maliyeti olmazsa en iyi çözüm sonsuz büyük sipariştir ve model anlamını yitirir. Stokta bulundurma oranını veya depolama maliyetini girin.</dd>
+            <dt>“Yıllık stok bulundurma maliyeti oranı (i) sıfırdan büyük olmalı” hatası</dt>
+            <dd>Stok tutmanın hiçbir maliyeti olmazsa en iyi çözüm sonsuz büyük sipariştir ve model anlamını yitirir. Depolama dahil bütün stok bulundurma maliyetlerini kapsayan oranı girin.</dd>
+          </div>
+          <div>
+            <dt>“A₁ ve A₂ aynı anda sıfır olamaz” hatası</dt>
+            <dd>Sipariş başına hiçbir sabit maliyet olmazsa en iyi çözüm çok küçük ve sık siparişe gider; model anlamını yitirir. A = A₁ + A₂ sıfırdan büyük olmalıdır.</dd>
+          </div>
+          <div>
+            <dt>Eski kayıtta girdiğim birim depolama maliyeti (h) nereye gitti?</dt>
+            <dd>
+              h artık ayrı bir girdi değildir; depolama maliyeti <em>i</em> oranının içinde yer alır ve yıllık birim stok bulundurma maliyeti <Tex math="h(Q) = i\,V(Q)/Q" /> ile
+              hesaplanır. Eski kayıtta h &gt; 0 girilmişse kaldırılmıştır; Analiz oluştur ekranında ve senaryo listesinde bunu bildiren bir not görünür.
+            </dd>
           </div>
           <div>
             <dt>“Üst sınır tam sayı olmalı” hatası</dt>
@@ -477,7 +507,8 @@ export function HelpScreen() {
           <div>
             <dt>İki senaryo neden karşılaştırma listesinde çıkmıyor?</dt>
             <dd>
-              Karşılaştırma yalnız aynı birim ve para birimindeki, hesaplanabilen (hatasız) senaryolar arasında yapılır. Ayrıca iki senaryonun ürün kodu aynı olmalıdır; farklı
+              Karşılaştırma yalnız aynı birim ve para birimindeki, hesaplanabilen (hatasız) senaryolar arasında yapılır. Ayrıca iki senaryonun ürün kodu ve stok maliyeti hesaplama
+              yöntemi (ortalama stok veya en büyük stok) aynı olmalıdır; farklı
               ürünlerin teklifleri karşılaştırılmaz.
             </dd>
           </div>

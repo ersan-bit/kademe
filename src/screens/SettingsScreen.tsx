@@ -176,18 +176,6 @@ export function SettingsScreen() {
               </div>
             </div>
           )}
-          <div className="field">
-            <span className="field-label">Birim depolama maliyetinin (h) dönemi</span>
-            <Segmented
-              label="h dönemi"
-              value={settings.defaultHPeriod}
-              onChange={(v) => updateSettings({ defaultHPeriod: v })}
-              options={[
-                { value: 'aylik', label: 'Aylık' },
-                { value: 'yillik', label: 'Yıllık' },
-              ]}
-            />
-          </div>
         </SettingsGroup>
 
         <SettingsGroup

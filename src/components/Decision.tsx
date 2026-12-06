@@ -1,7 +1,7 @@
 import { allocation } from '../engine/engine';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
 import type { Analysis } from '../state/store';
-import { cur as curOf, fmtQ, rangeText, unitL } from './common';
+import { basisText, cur as curOf, fmtQ, rangeText, stockName, unitL } from './common';
 
 /**
  * Artımlı indirimde önerilen miktarın fiyatlandırılmasını cümleyle anlatır:
@@ -24,7 +24,7 @@ function pricingWords(analysis: Analysis, Q: number): string {
   );
 }
 
-/** Qⱼ° kendi kademe aralığına düşmediğinde gösterilen ifade */
+/** Qⱼ⁰ kendi kademe aralığına düşmediğinde gösterilen ifade */
 export const NOT_VALID = 'Uygun çözüm aralığında olmadığı için geçerli çözüm değil.';
 
 /** Karar: önerinin ne olduğunu ve nedenini sade bir dille, maddeler halinde anlatır. */
@@ -81,7 +81,8 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
               <li>Önerilen miktar ilk kademede kaldığı için tedarikçinin indirimi bu koşullarda ek tasarruf sağlamıyor.</li>
             )}
             <li>
-              Yıllık maliyetin {fmtPct(purchaseShare, 1)} kadarı malın satın alma bedeli; kalanı sipariş, stokta bulundurma ve depolama maliyeti.
+              Yıllık maliyetin {fmtPct(purchaseShare, 1)} kadarı malın satın alma bedeli; kalanı sipariş verme, ilave parti ve stok bulundurma maliyeti (stok maliyeti{' '}
+              {basisText(params)} hesaplandı).
             </li>
           </ul>
         </div>
@@ -95,9 +96,9 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
               </dd>
             </div>
             <div>
-              <dt>Ortalama stok</dt>
+              <dt>{stockName(params)}</dt>
               <dd>
-                {fmtQ(params, c.avgStock)} {unit}
+                {fmtQ(params, c.stock)} {unit}
               </dd>
             </div>
             <div>

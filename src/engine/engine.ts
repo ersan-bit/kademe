@@ -1,14 +1,19 @@
 // KADEME hesap motoru — kademeli (artımlı) fiyat indirimi altında parti büyüklüğü.
 //
-//   V(Q)  = V(Nⱼ₋₁) + cⱼ·(Q − Nⱼ₋₁),           V(0) = 0
-//   K(Q)  = A₁D/Q + A₂D/Q + D·V(Q)/Q + i·V(Q)/2 + h·Q/2
-//   Fⱼ    = V(Nⱼ₋₁) − cⱼ·Nⱼ₋₁,   A = A₁ + A₂
-//   Kⱼ(Q) = D(A + Fⱼ)/Q + D·cⱼ + i·Fⱼ/2 + (i·cⱼ + h)·Q/2
-//   Qⱼ°   = √[2D(A + Fⱼ) / (i·cⱼ + h)]
+//   A     = A₁ + A₂,   N₀ = 0,   V(N₀) = 0
+//   V(Q)  = V(Nⱼ₋₁) + cⱼ·(Q − Nⱼ₋₁)
+//   c̄(Q)  = V(Q)/Q,   h(Q) = i·c̄(Q) = i·V(Q)/Q
 //
-// Çözüm yöntemi (artımlı indirim): her kademenin Qⱼ° değeri hesaplanır; yalnız kendi
-// aralığına düşen (Nⱼ₋₁ < Qⱼ° ≤ Nⱼ) değerler geçerli çözümdür. Aralık dışındakiler elenir;
-// indirim sınırları ayrıca aday yapılmaz. Sayılabilir birimlerde geçerli Qⱼ° aşağı ve yukarı
+//   Ortalama stok (Ī = Q/2):     K(Q) = [A + V(Q)]·D/Q + i·V(Q)/2
+//                                Qⱼ⁰ = √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁] / (i·cⱼ)}
+//   En büyük stok (I_enb = Q):   K(Q) = [A + V(Q)]·D/Q + i·V(Q)
+//                                Qⱼ⁰ = √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁] / (i·cⱼ)}
+//
+// Kod içinde F = V(Nⱼ₋₁) − cⱼNⱼ₋₁ yalnız yardımcı değişkendir; arayüzde açık yazılır.
+//
+// Çözüm yöntemi (artımlı indirim): her kademenin Qⱼ⁰ değeri hesaplanır; yalnız kendi
+// aralığına düşen (Nⱼ₋₁ < Qⱼ⁰ ≤ Nⱼ) değerler geçerli çözümdür. Aralık dışındakiler elenir;
+// indirim sınırları ayrıca aday yapılmaz. Sayılabilir birimlerde geçerli Qⱼ⁰ aşağı ve yukarı
 // tam sayıya yuvarlanır; ondalıklı birimlerde olduğu gibi kullanılır. Adaylar aynı K(Q)
 // fonksiyonuyla karşılaştırılır ve en düşük maliyetli olan Q* seçilir.
 
@@ -21,6 +26,7 @@ import {
   type OptimizationResult,
   type Params,
   type ReferenceComparison,
+  type StockBasis,
   type Tier,
   type TierAnalysis,
 } from './types';
@@ -36,12 +42,16 @@ export function isWhole(value: number): boolean {
   return Math.abs(value - Math.round(value)) < 1e-7;
 }
 
-/** Model girdisini hesaba hazır parametrelere çevirir: % → ondalık, aylık h → yıllık. */
+/** Stok bulundurma maliyetinin hesaplandığı stok düzeyinin Q'ya oranı: Ī = Q/2 → 1/2, I_enb = Q → 1 */
+export function stockFactor(basis: StockBasis): number {
+  return basis === 'enb' ? 1 : 0.5;
+}
+
+/** Model girdisini hesaba hazır parametrelere çevirir: % → ondalık, A = A₁ + A₂. */
 export function buildParams(input: ModelInput): Params {
   const integer = input.integer;
   const decimals = integer ? 0 : CONTINUOUS_DECIMALS;
   const i = input.iPercent / 100;
-  const h = input.hPeriod === 'aylik' ? input.h * 12 : input.h;
 
   const tiers: Tier[] = [];
   let lower = 0;
@@ -68,9 +78,7 @@ export function buildParams(input: ModelInput): Params {
     A: input.A1 + input.A2,
     i,
     iPercent: input.iPercent,
-    h,
-    hEntered: input.h,
-    hPeriod: input.hPeriod,
+    stockBasis: input.stockBasis,
     tiers,
   };
 }
@@ -99,52 +107,59 @@ export function allocation(params: Params, Q: number) {
   });
 }
 
-/** K(Q) ve beş maliyet kalemi */
+/**
+ * K(Q) ve dört bağımsız maliyet kalemi: sipariş verme A₁D/Q, ilave parti A₂D/Q,
+ * satın alma D·V(Q)/Q, stok bulundurma h(Q)·Ī = i·V(Q)/2 veya h(Q)·I_enb = i·V(Q).
+ */
 export function costAt(params: Params, Q: number): CostBreakdown {
-  const { D, A1, A2, i, h } = params;
+  const { D, A1, A2, i } = params;
+  const k = stockFactor(params.stockBasis);
   const V = purchaseValue(params, Q);
   const ordering = (A1 * D) / Q;
   const extraLot = (A2 * D) / Q;
   const purchase = (D * V) / Q;
-  const holding = (i * V) / 2;
-  const storage = (h * Q) / 2;
+  const holding = k * i * V;
   return {
     Q,
     tierJ: tierFor(params, Q).j,
     V,
     avgUnitCost: V / Q,
+    hQ: (i * V) / Q,
     ordersPerYear: D / Q,
-    avgStock: Q / 2,
+    stock: k * Q,
     ordering,
     extraLot,
     purchase,
     holding,
-    storage,
-    total: ordering + extraLot + purchase + holding + storage,
+    total: ordering + extraLot + purchase + holding,
   };
 }
 
 /** Kademeye özgü Kⱼ(Q) — kademe aralığında K(Q) ile aynıdır. */
 export function tierCost(params: Params, tier: Tier, Q: number): number {
-  const { D, A, i, h } = params;
-  return (D * (A + tier.F)) / Q + D * tier.price + (i * tier.F) / 2 + ((i * tier.price + h) * Q) / 2;
+  const { D, A, i } = params;
+  const V = tier.Vlower + tier.price * (Q - tier.lower);
+  return (D * (A + V)) / Q + stockFactor(params.stockBasis) * i * V;
 }
 
-/** Teorik Qⱼ° = √[2D(A + Fⱼ) / (icⱼ + h)] */
+/**
+ * Teorik Qⱼ⁰: ortalama stokta √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁] / (icⱼ)},
+ * en büyük stokta √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁] / (icⱼ)}.
+ */
 export function theoreticalQ(params: Params, tier: Tier) {
-  const numer = 2 * params.D * (params.A + tier.F);
-  const denom = params.i * tier.price + params.h;
+  const numer = (params.stockBasis === 'enb' ? 1 : 2) * params.D * (params.A + tier.F);
+  const denom = params.i * tier.price;
   return { numer, denom, Q0: Math.sqrt(numer / denom) };
 }
 
-/** Qⱼ° kendi kademe aralığında mı? Nⱼ₋₁ < Qⱼ° ≤ Nⱼ */
+/** Qⱼ⁰ kendi kademe aralığında mı? Nⱼ₋₁ < Qⱼ⁰ ≤ Nⱼ */
 export function isRealizable(tier: Tier, Q0: number): boolean {
   return Q0 > tier.lower && (tier.upper === null || Q0 <= tier.upper);
 }
 
 /**
- * Geçerli (kendi aralığındaki) Qⱼ° değerlerinden adayları üretir, aynı K(Q) ile
- * karşılaştırır ve Q*'ı seçer. Aralık dışındaki Qⱼ° elenir; indirim sınırları aday değildir.
+ * Geçerli (kendi aralığındaki) Qⱼ⁰ değerlerinden adayları üretir, aynı K(Q) ile
+ * karşılaştırır ve Q*'ı seçer. Aralık dışındaki Qⱼ⁰ elenir; indirim sınırları aday değildir.
  */
 export function optimize(params: Params): OptimizationResult {
   const byQ = new Map<number, { tierJ: number; sources: CandidateSource[] }>();
@@ -165,7 +180,7 @@ export function optimize(params: Params): OptimizationResult {
     let ceilQ: number | null = null;
     if (inRange) {
       if (params.integer) {
-        // Kⱼ kademe içinde dışbükey olduğundan en iyi tam sayı ⌊Qⱼ°⌋ veya ⌈Qⱼ°⌉'dir.
+        // Kⱼ kademe içinde dışbükey olduğundan en iyi tam sayı ⌊Qⱼ⁰⌋ veya ⌈Qⱼ⁰⌉'dir.
         floorQ = Math.floor(Q0 + EPS);
         ceilQ = Math.ceil(Q0 - EPS);
         if (floorQ >= 1) add(floorQ, tier.j, 'asagi');
@@ -181,9 +196,9 @@ export function optimize(params: Params): OptimizationResult {
     .map(([Q, e]) => ({ Q, tierJ: e.tierJ, sources: e.sources, cost: costAt(params, Q), isBest: false }))
     .sort((a, b) => a.Q - b.Q);
 
-  // A₁ > 0 ve her kademede icⱼ + h > 0 iken K(Q) iki uçta sonsuza gider ve kırılma noktaları
-  // yerel en küçük olamaz; bu yüzden en az bir Qⱼ° kendi aralığındadır.
-  if (candidates.length === 0) throw new Error('Kendi aralığına düşen bir Qⱼ° bulunamadı.');
+  // A = A₁ + A₂ > 0 ve icⱼ > 0 iken K(Q) iki uçta sonsuza gider ve kırılma noktaları
+  // yerel en küçük olamaz; bu yüzden en az bir Qⱼ⁰ kendi aralığındadır.
+  if (candidates.length === 0) throw new Error('Kendi aralığına düşen bir Qⱼ⁰ bulunamadı.');
 
   // En düşük (yuvarlanmamış) K(Q); tam eşitlikte küçük Q (liste artan sıralı).
   let best = candidates[0];
@@ -202,7 +217,7 @@ export function optimize(params: Params): OptimizationResult {
   return { params, tiers, candidates, best, bestTier: tierFor(params, best.Q) };
 }
 
-/** İndirimsiz referans: aynı D, A₁, A₂, i, h; bütün miktarlara ilk kademe fiyatı. */
+/** İndirimsiz referans: aynı D, A₁, A₂, i ve stok düzeyi; bütün miktarlara ilk kademe fiyatı. */
 export function referenceParams(params: Params): Params {
   const c1 = params.tiers[0].price;
   return {

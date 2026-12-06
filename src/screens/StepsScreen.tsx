@@ -1,22 +1,23 @@
 import { Fragment, useState } from 'react';
 import {
-  COST_ITEMS,
-  K_FORMULA,
   Section,
+  basisText,
+  costItems,
   cur as curOf,
   fmtQ,
   texCostSubst,
   texRange,
+  texStockLevel,
   texV,
   texVAt,
   tx,
   txMoney,
   txNum,
-  txPrice,
   txQ,
   txUnit,
   unitL,
 } from '../components/common';
+import { ModelDerivation, texTierQ0 } from '../components/ModelFormulas';
 import { Decision, NOT_VALID } from '../components/Decision';
 import { Tex } from '../components/Tex';
 import { fmt, fmtMoney, fmtPrice } from '../engine/format';
@@ -32,7 +33,7 @@ export const SOURCE_LABEL: Record<CandidateSource, string> = {
 
 /** Aday tablosunun açıklaması (ekran ve PDF raporu) */
 export const CANDIDATE_RULE =
-  'Her kademenin teorik miktarı Qⱼ° kendi aralığına düşüyorsa geçerli çözümdür; sayılabilir birimlerde aşağı ve yukarı tam sayıya yuvarlanır, ondalıklı birimlerde olduğu gibi kullanılır. Aralığına düşmeyen kademeler elenir; indirim sınırları ayrıca aday yapılmaz. Geçerli adaylar aynı K(Q) ile karşılaştırılır.';
+  'Her kademenin teorik miktarı Qⱼ⁰ kendi aralığına düşüyorsa geçerli çözümdür; sayılabilir birimlerde aşağı ve yukarı tam sayıya yuvarlanır, ondalıklı birimlerde olduğu gibi kullanılır. Aralığına düşmeyen kademeler elenir; indirim sınırları ayrıca aday yapılmaz. Geçerli adaylar aynı K(Q) ile karşılaştırılır.';
 
 export function StepsScreen() {
   const { analysis } = useStore();
@@ -45,45 +46,21 @@ export function StepsScreen() {
     <div className="stack">
       <StaleBanner />
 
-      <Section title="1. Girdilerin hesaba hazırlanması" description="Yüzde ondalığa, aylık depolama maliyeti yıllığa çevrilir; iki sipariş maliyeti toplanır.">
+      <Section
+        title="1. Girdilerin hesaba hazırlanması"
+        description={`Yüzde ondalığa çevrilir ve iki sipariş maliyeti toplanır. Stok bulundurma maliyeti ${basisText(params)} hesaplanır.`}
+      >
         <div className="formula-list">
           <Tex block math={`i = \\frac{${txNum(params.iPercent)}}{100} = ${txNum(params.i, 6)}${txUnit('/yıl')}`} />
-          <Tex
-            block
-            math={
-              params.hPeriod === 'aylik'
-                ? `h = ${txNum(params.hEntered, 6)} \\times 12 = ${txNum(params.h, 6)}${txUnit(`${cur}/${unit}/yıl`)}`
-                : `h = ${txNum(params.h, 6)}${txUnit(`${cur}/${unit}/yıl`)}`
-            }
-          />
           <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(`${cur}/sipariş`)}`} />
-          <Tex block math={`N_0 = 0, \\qquad N_{\\text{son}} = \\infty`} />
+          <Tex block math={`N_0 = 0, \\qquad V(N_0) = 0, \\qquad N_{\\text{son}} = \\infty`} />
+          <Tex block math={`${texStockLevel(params)}, \\qquad h(Q) = \\frac{i\\,V(Q)}{Q}${txUnit(`${cur}/${unit}/yıl`)}`} />
         </div>
       </Section>
 
       <Section title="2. Maliyet fonksiyonu ve teorik sipariş miktarı">
         <div className="derivation">
-          <p>Siparişin toplam tutarı, her kademeye düşen miktarın kendi fiyatıyla çarpılıp toplanmasıyla bulunur:</p>
-          <Tex block math="V(Q) = V(N_{j-1}) + c_j\,(Q - N_{j-1}), \qquad V(0) = 0" />
-          <p>Yıllık ortalama toplam maliyet beş kalemden oluşur:</p>
-          <Tex block math={K_FORMULA} />
-          <p>
-            Kademe <Tex math="j" /> içinde <Tex math="V(Q) = c_j Q + F_j" /> yazılabilir. Burada:
-          </p>
-          <Tex block math="F_j = V(N_{j-1}) - c_j N_{j-1}, \qquad A = A_1 + A_2" />
-          <p>Yerine konunca kademeye özgü maliyet fonksiyonu:</p>
-          <Tex block math="K_j(Q) = \frac{D\,(A + F_j)}{Q} + D\,c_j + \frac{i\,F_j}{2} + \frac{(i\,c_j + h)\,Q}{2}" />
-          <p>Türevi sıfıra eşitlenir:</p>
-          <Tex block math="\frac{dK_j}{dQ} = -\frac{D\,(A + F_j)}{Q^2} + \frac{i\,c_j + h}{2} = 0" />
-          <Tex block math="Q_j^{\circ} = \sqrt{\frac{2D\,(A + F_j)}{i\,c_j + h}}" />
-          <p>
-            İkinci türev <Tex math="\tfrac{2D(A+F_j)}{Q^3}" /> pozitif olduğundan bu nokta kademe içindeki en düşük maliyettir. Değer kendi aralığına{' '}
-            <span className="nowrap">
-              (<Tex math="N_{j-1} < Q_j^{\circ} \le N_j" />)
-            </span>{' '}
-            düşmüyorsa o kademe için geçerli çözüm yoktur ve kademe karşılaştırmaya alınmaz. Artımlı indirimde fiyat kırılma
-            noktaları en düşük maliyeti veremeyeceğinden indirim sınırları ayrıca aday yapılmaz.
-          </p>
+          <ModelDerivation params={params} />
         </div>
       </Section>
 
@@ -124,7 +101,7 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
               <Tex math="V(Q)" />
             </th>
             <th className="r">
-              <Tex math="Q_j^{\circ}" />
+              <Tex math="Q_j^{0}" />
             </th>
             <th>Aralıkta mı?</th>
             <th className="r">Aday miktar</th>
@@ -242,19 +219,17 @@ function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnaly
   const j = t.j;
   const q0 = tx(ta.Q0, 2, 2);
   const rangeCheck = t.upper === null ? `${q0} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${q0} \\le ${txQ(params, t.upper)}`;
+  const [diff, q0Tex] = texTierQ0(params, ta);
   return (
     <div className="detail">
       <div className="detail-col">
         <h4>Teorik miktar</h4>
-        <Tex block math={`F_{${j}} = V(N_{${j - 1}}) - c_{${j}} N_{${j - 1}} = ${txMoney(t.Vlower)} - ${txPrice(t.price)} \\times ${txQ(params, t.lower)} = ${tx(t.F, 2, 4)}`} />
-        <Tex
-          block
-          math={`Q_{${j}}^{\\circ} = \\sqrt{\\frac{2 \\times ${txNum(params.D)} \\times (${txNum(params.A)} + ${tx(t.F, 0, 4)})}{${txNum(params.i, 6)} \\times ${txPrice(t.price)} + ${txNum(params.h, 6)}}} = \\sqrt{\\frac{${tx(ta.numer, 0, 2)}}{${tx(ta.denom, 0, 6)}}} = ${tx(ta.Q0, 2, 2)}`}
-        />
+        <Tex block math={diff} />
+        <Tex block math={q0Tex} />
         <h4>Aralık kontrolü{params.integer ? ' ve yuvarlama' : ''}</h4>
         <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{kendi aralığında, geçerli çözüm}`} />
         {params.integer && ta.floorQ !== null && ta.ceilQ !== null && (
-          <Tex block math={`\\lfloor Q_{${j}}^{\\circ} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{\\circ} \\rceil = ${txQ(params, ta.ceilQ)}`} />
+          <Tex block math={`\\lfloor Q_{${j}}^{0} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{0} \\rceil = ${txQ(params, ta.ceilQ)}`} />
         )}
         <p className="detail-note">
           {params.integer
@@ -268,15 +243,18 @@ function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnaly
           <Tex math={`Q = ${txQ(params, c.Q)}`} /> için maliyet kalemleri
         </h4>
         <Tex block math={`V(Q) = ${texVAt(params, t, c.Q)} = ${txMoney(c.cost.V)}${txUnit(cur)}`} />
+        <Tex block math={`h(Q) = \\frac{i\\,V(Q)}{Q} = \\frac{${txNum(params.i, 6)} \\times ${txMoney(c.cost.V)}}{${txQ(params, c.Q)}} = ${tx(c.cost.hQ, 2, 4)}${txUnit(`${cur}/${params.unitLabel}/yıl`)}`} />
         <table className="table mini">
           <tbody>
-            {COST_ITEMS.map((it) => (
+            {costItems(params).map((it) => (
               <tr key={it.key}>
                 <td>{it.label}</td>
                 <td className="nowrap">
                   <Tex math={`${it.tex} = ${texCostSubst(params, c.cost, it.key)}`} />
                 </td>
-                <td className="r num">{fmtMoney(c.cost[it.key] as number)}</td>
+                <td className="r num">
+                  {fmtMoney(c.cost[it.key] as number)} {cur}/yıl
+                </td>
               </tr>
             ))}
           </tbody>
