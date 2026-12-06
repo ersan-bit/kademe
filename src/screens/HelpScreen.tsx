@@ -474,7 +474,7 @@ export function HelpScreen() {
                   <td>
                     <strong>İçerik</strong>
                   </td>
-                  <td>Özet, girdiler, fiyat kademeleri, sonuçlar (maliyet dökümü ve grafikler), aday tablosu, yönetici odaklı karar (indirimsiz alımla karşılaştırma, nakit ve stok etkisi, stok seviyesi ve yeniden sipariş noktası, esneklik aralığı, talep değişirse), pazarlık analizi ve kayıtlı senaryolar</td>
+                  <td>Özet, girdiler, fiyat kademeleri, sonuçlar (maliyet dökümü ve grafikler), aday tablosu, yönetici odaklı karar (indirimsiz alımla karşılaştırma, nakit ve stok etkisi, stok seviyesi ve yeniden sipariş noktası, talep değişirse), pazarlık analizi ve kayıtlı senaryolar</td>
                   <td>Özet (yeniden sipariş noktası dahil), Girdiler, Adaylar, Maliyet eğrisi verisi, Pazarlık ve Senaryolar sayfaları</td>
                 </tr>
                 <tr>

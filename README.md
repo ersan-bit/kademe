@@ -85,7 +85,7 @@ Girdi değiştirildiğinde üst çubukta "Girdiler değişti" uyarısı belirir.
 5. **Hesap adımları** ekranında bir aday satırına tıkladığınızda o satırın formülleri açılır.
 6. **Pazarlık asistanı** ekranında hedef tasarrufu (ör. %1) yazın; her kademe için gereken en yüksek fiyatı ve sınırı görün, fiyatları değiştirip yeni teklifi senaryo olarak kaydedin.
 7. **Senaryolar** ekranında analizi adlandırıp kaydedin. "Kopyasını düzenle" ile talebi veya fiyatları değiştirin, yeni senaryo olarak kaydedin ve iki senaryoyu karşılaştırın.
-8. Sağ üstteki **PDF rapor** düğmesiyle tam raporu kaydedin. Rapor özet, girdiler, fiyat kademeleri, sonuçlar ve grafikler, aday tablosu, karar, pazarlık analizi ve kayıtlı senaryolar bölümlerinden oluşur. Karar bölümü yönetici odaklıdır: önerinin nedenleri, indirimsiz alımla karşılaştırma, nakit ve stok etkisi, stok seviyesi ve yeniden sipariş noktası, esneklik aralığı (maliyetin en fazla %0,5 ve %1 arttığı sipariş miktarı aralığı) ve talep %10 ile %20 değişirse ne olacağı. Formüllerin türetilmesi ve kademe kademe hesap programdaki Hesap adımları ekranında yer alır.
+8. Sağ üstteki **PDF rapor** düğmesiyle tam raporu kaydedin. Rapor özet, girdiler, fiyat kademeleri, sonuçlar ve grafikler, aday tablosu, karar, pazarlık analizi ve kayıtlı senaryolar bölümlerinden oluşur. Karar bölümü yönetici odaklıdır: önerinin nedenleri, indirimsiz alımla karşılaştırma, nakit ve stok etkisi, stok seviyesi ve yeniden sipariş noktası ve talep %10 ile %20 değişirse ne olacağı. Formüllerin türetilmesi ve kademe kademe hesap programdaki Hesap adımları ekranında yer alır.
 9. **Excel rapor** düğmesi Özet, Girdiler, Adaylar, Maliyet eğrisi, Pazarlık ve Senaryolar sayfalarından oluşan bir çalışma kitabı üretir. Girdiler sayfasındaki sarı hücreler (L ve G dahil) değiştirildiğinde Q*, K(Q*), aday tablosu ve yeniden sipariş noktası Excel formülleriyle yeniden hesaplanır; Pazarlık sayfası rapor anındaki değerleri içerir.
 
 ## Testler
@@ -116,18 +116,41 @@ Ayrıca küçük örneklerde ve iki yöntemin karışık olduğu rastgele üreti
 
 `src/engine/reorderNego.test.ts`; L ve G doğrulamasını, R = ⌈D·L/G⌉, yoldaki sipariş ve eldeki stok hesabını, stok grafiğinin testere dişi verisini ve pazarlık asistanının hedef fiyat, hedef sınır ve eşik fiyat sonuçlarını 1 ile 20.000 arasındaki tam sayıların taranmasıyla bağımsız olarak doğrular.
 
-`src/engine/management.test.ts`, PDF raporundaki yönetici eklerini doğrular: esneklik aralığı tam sayı taramasıyla aynı sınırları verir; talep değiştiğinde her satırdaki yeni Q* ve K(Q*) yeniden çözülmüş modelle ve 1 ile 20.000 arasındaki tam sayıların taranmasıyla aynıdır.
+`src/yarisma/sorular.test.ts`, yarışma sorularını doğrular: her soru tipinde (Q*, K(Q*), R, pazarlık fiyatı) 60 rastgele soruda cevap hesap motoruyla aynıdır, soru metni gereken bütün verileri içerir, ekranda gösterilen yuvarlanmış cevap kabul edilir, belirgin biçimde yanlış cevap reddedilir; sayılabilir birimde Q* tam sayıların taranmasıyla bulunan en iyi miktardır.
+
+`src/engine/management.test.ts`, PDF raporundaki yönetici ekini doğrular: talep değiştiğinde her satırdaki yeni Q* ve K(Q*) yeniden çözülmüş modelle ve 1 ile 20.000 arasındaki tam sayıların taranmasıyla aynıdır.
 
 ## Klasör yapısı
 
 ```
 src/engine/    hesap motoru, doğrulama, Türkçe sayı biçimleri, test verileri, testler
 src/engine/commentary.ts  senaryo karşılaştırmasındaki yönetici yorumu
-src/engine/management.ts  PDF raporundaki esneklik aralığı ve talep duyarlılığı
+src/engine/management.ts  PDF raporundaki talep duyarlılığı
 src/engine/reorder.ts     yeniden sipariş noktası ve stok seviyesi grafiği verisi
 src/engine/negotiation.ts pazarlık asistanı (hedef fiyat, eşik fiyat, hedef sınır)
 src/excel/     canlı formüllü Excel çalışma kitabı
 src/state/     uygulama durumu, ayarlar ve localStorage kaydı
 src/screens/   beş ekran, Ayarlar ve Yardım
 src/components/ ortak bileşenler, grafikler, yazdırma raporu, logo
+src/yarisma/   çevrimiçi yarışma (KADEME Kapışması): soru üretici, Supabase bağlantısı, ekran ve soru kartı
+supabase/yarisma.sql  yarışmanın sunucu tarafı (tablolar, güvenlik kuralları, fonksiyonlar)
+yarisma.html   yarışma sayfasının giriş dosyası
 ```
+
+## Çevrimiçi yarışma: KADEME Kapışması
+
+`yarisma.html` sayfası telefona göre tasarlanmış, ana programdan bağımsız bir oyun ekranıdır (masaüstünde ortada telefon genişliğinde açılır). Yarışmacılar adlarını yazıp katılır; katılanların adları ortadaki sahnede balon olarak belirir ve herkes emoji tepkisi gönderebilir. Yönetici turu başlatınca herkese aynı, rastgele üretilmiş bir tedarikçi teklifi gelir. Yarışmacı sayıları **Veriler** (talep ve maliyetler) ve **Kademeler** ekranlarına girer, **HESAPLA**'ya basar ve **Sonuç** ekranında sorulan değeri tek dokunuşla cevaba aktarıp gönderir (her turda tek hak). Ürün, birim ve para birimi sorudan kendiliğinden gelir; Veriler ekranında yalnız o sorunun gerektirdiği kutular görünür (ilave parti maliyeti A₂ yalnız soruda varsa, teslim süresi ve çalışma günü yalnız yeniden sipariş noktası sorusunda). Sonuç ekranında sorulan değer her zaman en üstte gösterilir; pazarlık sorusunda yıllık maliyetteki hedef düşüş yüzdesi sorudan alınır. Soru kartı her turun başında bir kez kendiliğinden açılır; kapatma düğmesi, alttaki SORU düğmesi, Esc tuşu veya aşağı sürükleyerek kapatılır. Yeni tur başlayınca girdiler o sorunun ürünüyle sıfırlanır. Yarışma sayfasının girdileri ana programın kayıtlarından ayrı saklanır. Sayfası açık olan herkes cevaplayınca tur hemen biter; yoksa süre dolunca biter.
+
+Puan: cevaba yakınlık en çok 600 puan (tam doğru 600; sapma arttıkça azalır ama sıfır olmaz: 600 × 1/(1 + sapma/%5), yani %5 sapma 300, %10 sapma 200, %20 sapma 120), hız en çok 400 puan (kalan süre oranı × yakınlık) ve art arda tam doğru cevaplara seri bonusu (100, en çok 300). Tur sürerken kimse başkasının cevabını ve puanını göremez; puanlar tur bitince skor tablosuna işlenir ve en yakın cevaplar gösterilir. Sayfasını kapatan yarışmacı 30 saniye sonra sıralamadan geçici olarak düşer; aynı cihazdan dönünce puanıyla geri gelir. Son turdan sonra ilk üç podyumda gösterilir. Tur tipleri sırayla: sipariş miktarı Q*, yeniden sipariş noktası R, pazarlık (hedef tasarruf için gereken fiyat), yıllık toplam maliyet K(Q*). Alttaki oyun çubuğuyla Arena, Veriler, Kademeler, Sonuç ekranları ve soru kartı arasında tek dokunuşla geçilir.
+
+Sayfanın altındaki **Yönetici** düğmesiyle giriş yapılır. Yönetici yeni yarışma açar (tur sayısı ve tur süresi), turları başlatır veya erken bitirir, yarışmayı bitirir ya da kapatır. Doğru cevaplar, yarışmacıların tur içindeki cevapları ve yönetici şifresi sunucuda yalnız dışarıya kapalı bir şemada tutulur; şifre bcrypt ile şifrelenir ve sayfanın kodunda yer almaz. 5 hatalı denemede giriş 10 dakika kilitlenir. Süre dolan tur, yönetici sayfası kapalı olsa da kendiliğinden kapanır.
+
+Kurulum:
+
+1. Supabase'de bir proje açın. **SQL Editor**'de `supabase/yarisma.sql` dosyasının içeriğini çalıştırın. Dosya yeniden çalıştırılabilir; güncellemede de aynı dosya çalıştırılır.
+2. Yönetici şifresini SQL Editor'de şu komutla ayarlayın (şifreyi hiçbir dosyaya yazmayın):
+   ```sql
+   update gizli.ayar set sifre_hash = extensions.crypt('ŞİFRENİZ', extensions.gen_salt('bf')), hatali = 0, kilit = null where id = 1;
+   ```
+3. `.env.example` dosyasını `.env.local` adıyla kopyalayın ve Supabase'deki **Project URL** ile **anon public** anahtarını girin.
+4. `npm run build` komutunu çalıştırın. `dist` klasörünün içindekileri sitenizde bir klasöre (ör. cPanel'de `public_html/kademe/`) yükleyin. Yarışma adresi `…/kademe/yarisma.html`, KADEME'nin web sürümü `…/kademe/index.html` olur.

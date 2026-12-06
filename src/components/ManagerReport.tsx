@@ -1,4 +1,4 @@
-import { flexRange, demandSensitivity } from '../engine/management';
+import { demandSensitivity } from '../engine/management';
 import { fmt, fmtMoney, fmtNum, fmtPct, fmtPrice } from '../engine/format';
 import type { CostBreakdown } from '../engine/types';
 import type { Analysis } from '../state/store';
@@ -14,7 +14,7 @@ function diff(n: number, f: (x: number) => string): string {
 
 /**
  * PDF raporundaki Karar bölümünün yönetici odaklı eki: indirimsiz alımla karşılaştırma,
- * nakit ve stok etkisi, esneklik aralığı ve talep değişirse ne olacağı.
+ * nakit ve stok etkisi ve talep değişirse ne olacağı.
  */
 export function ManagerReport({ analysis }: { analysis: Analysis }) {
   const { params, result, comparison } = analysis;
@@ -82,7 +82,6 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
   const up = items.filter((x) => x.d >= 0.005);
   const list = (xs: typeof items) => xs.map((x) => `${x.label} ${fmtMoney(Math.abs(x.d))} ${cur}`).join(', ');
 
-  const flex = [0.005, 0.01].map((p) => flexRange(params, Qs, p));
   const demand = demandSensitivity(params, Qs);
   const nextDays = params.yearDays / c.ordersPerYear;
 
@@ -188,43 +187,6 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
       <section className="pr-block">
         <p className="pr-sub-h">Stok seviyesi ve yeniden sipariş noktası</p>
         <ReorderPanel params={params} Q={Qs} printWidth={700} />
-      </section>
-
-      <section className="pr-block">
-        <p className="pr-sub-h">Esneklik aralığı</p>
-        <p className="pr-text">
-          Sipariş miktarı koli, palet, araç kapasitesi veya tedarikçinin parti büyüklüğü nedeniyle tam olarak{' '}
-          <strong>
-            {q(Qs)} {unit}
-          </strong>{' '}
-          verilemiyorsa, aşağıdaki aralıkta kalmak yıllık toplam maliyeti en fazla belirtilen oranda artırır.
-        </p>
-        <table className="table pr-table">
-          <thead>
-            <tr>
-              <th>Yıllık maliyetteki en fazla artış</th>
-              <th className="r">Tutar ({cur}/yıl)</th>
-              <th className="r">Sipariş miktarı aralığı ({unit})</th>
-              <th className="r">
-                <Tex math="Q^*" /> değerine göre
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {flex.map((f) => (
-              <tr key={f.pct}>
-                <td>{fmtPct(f.pct, 1)}</td>
-                <td className="r num">{fmtMoney(f.limit - c.total)}</td>
-                <td className="r num">
-                  {q(f.lo)} – {q(f.hi)}
-                </td>
-                <td className="r num">
-                  {diff(((f.lo - Qs) / Qs) * 100, (n) => `%${fmt(n, 1, 1)}`)} / {diff(((f.hi - Qs) / Qs) * 100, (n) => `%${fmt(n, 1, 1)}`)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </section>
 
       <section className="pr-block">

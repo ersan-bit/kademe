@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, costAt, optimize } from './engine';
-import { demandSensitivity, flexRange } from './management';
+import { demandSensitivity } from './management';
 import { examplePackaging } from './examples';
 import { validateDraft, type AnalysisDraft } from './validate';
 import type { StockBasis } from './types';
@@ -12,53 +12,6 @@ function run(d: AnalysisDraft) {
 }
 
 const koli = (basis: StockBasis) => run({ ...examplePackaging(), stockBasis: basis });
-const kg = (basis: StockBasis) =>
-  run({
-    ...examplePackaging(),
-    unit: 'kg',
-    D: '12.500,5',
-    stockBasis: basis,
-    tiers: [
-      { id: 'a', upper: '300,5', unlimited: false, price: '20' },
-      { id: 'b', upper: '900', unlimited: false, price: '18,5' },
-      { id: 'c', upper: '', unlimited: true, price: '17,25' },
-    ],
-  });
-
-describe('esneklik aralığı', () => {
-  for (const basis of ['ortalama', 'enb'] as const) {
-    it(`sayılabilir birimde tam sayı taramasıyla aynı aralık (${basis})`, () => {
-      const { params, result } = koli(basis);
-      const Qs = result.best.Q;
-      for (const pct of [0.005, 0.01]) {
-        const f = flexRange(params, Qs, pct);
-        const limit = result.best.cost.total * (1 + pct);
-        expect(f.limit).toBeCloseTo(limit, 6);
-        // Q*'dan iki yöne tam sayı taraması
-        let lo = Qs;
-        while (lo > 1 && costAt(params, lo - 1).total <= limit) lo--;
-        let hi = Qs;
-        while (costAt(params, hi + 1).total <= limit) hi++;
-        expect(f.lo).toBe(lo);
-        expect(f.hi).toBe(hi);
-        expect(f.lo).toBeLessThanOrEqual(Qs);
-        expect(f.hi).toBeGreaterThanOrEqual(Qs);
-      }
-    });
-
-    it(`ölçülebilir birimde sınırda K = limit (${basis})`, () => {
-      const { params, result } = kg(basis);
-      const Qs = result.best.Q;
-      const f = flexRange(params, Qs, 0.01);
-      expect(f.Klo).toBeLessThanOrEqual(f.limit);
-      expect(f.Khi).toBeLessThanOrEqual(f.limit);
-      expect(f.Klo / f.limit).toBeGreaterThan(1 - 1e-9);
-      expect(f.Khi / f.limit).toBeGreaterThan(1 - 1e-9);
-      expect(costAt(params, f.lo * 0.999).total).toBeGreaterThan(f.limit);
-      expect(costAt(params, f.hi * 1.001).total).toBeGreaterThan(f.limit);
-    });
-  }
-});
 
 describe('talep değişirse', () => {
   for (const basis of ['ortalama', 'enb'] as const) {

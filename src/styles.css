@@ -208,6 +208,9 @@ table {
 .app.sidebar-collapsed {
   --sidebar-w: 68px;
 }
+.app {
+  --head-h: 69px;
+}
 .sidebar {
   position: sticky;
   top: 0;
@@ -225,7 +228,8 @@ table {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 69px;
+  /* Logonun altındaki çizgi; üst çubuğun alt çizgisi de aynı hizadadır (--head-h) */
+  min-height: var(--head-h);
   padding: 18px 14px 16px 20px;
   border-bottom: 1px solid var(--line-soft);
   transition: padding var(--sidebar-ease);
@@ -419,7 +423,7 @@ table {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 60px;
+  height: var(--head-h);
   padding: 0 32px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -1553,6 +1557,10 @@ select:focus {
   .app {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Menü üstte olduğu için hizalanacak çizgi yok; üst çubuk eski yüksekliğinde */
+  .topbar {
+    height: 60px;
+  }
   .sidebar {
     position: static;
     height: auto;
@@ -2119,6 +2127,13 @@ html {
   display: flex;
   justify-content: flex-end;
   min-height: 30px;
+  /* üst çubuğun çizgisine yapışmasın; sağ kenarı üstteki Hesapla düğmesiyle aynı hizada (üst çubuğun yan boşluğu) */
+  padding: 16px 32px 0;
+}
+@media (max-width: 680px) {
+  .new-analysis-bar {
+    padding-right: 16px;
+  }
 }
 .confirm-inline {
   display: flex;
