@@ -1,1 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="7" fill="#1D2430"/><rect x="7" y="9" width="8.5" height="23" fill="#E6E9EE"/><rect x="15.5" y="16" width="8.5" height="16" fill="#9AA4B2"/><rect x="24" y="23" width="9" height="9" fill="#C99412"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="kademe-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D40606" />
+      <stop offset="50%" stop-color="#C10404" />
+      <stop offset="100%" stop-color="#9E0303" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#kademe-bg)" />
+  <g stroke-width="1.5" stroke-linejoin="round">
+    <polygon points="116.5,168 165,196 165,252 213.5,280 213.5,336 262,364 262,420 116.5,336" fill="#F5B8B8" stroke="#F5B8B8" />
+    <g fill="#DF7B7B" stroke="#DF7B7B">
+      <polygon points="310.5,112 310.5,168 165,252 165,196" />
+      <polygon points="359,196 359,252 213.5,336 213.5,280" />
+      <polygon points="407.5,280 407.5,336 262,420 262,364" />
+    </g>
+    <g fill="#FFFFFF" stroke="#FFFFFF">
+      <polygon points="262,84 310.5,112 165,196 116.5,168" />
+      <polygon points="310.5,168 359,196 213.5,280 165,252" />
+      <polygon points="359,252 407.5,280 262,364 213.5,336" />
+    </g>
+  </g>
+</svg>

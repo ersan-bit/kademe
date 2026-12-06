@@ -5,14 +5,23 @@ import { allocation } from '../engine/engine';
 import { fmt, fmtPrice, getMoneyDigits } from '../engine/format';
 import type { AnalysisDraft } from '../engine/validate';
 
-/** KADEME logosu: azalan fiyat basamakları */
+/** KADEME logosu (şeffaf zeminli): program içinde ve PDF raporunda kullanılır */
 export function Logo({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="logo-mark">
-      <rect width="40" height="40" rx="7" fill="#1D2430" />
-      <rect x="7" y="9" width="8.5" height="23" fill="#E6E9EE" />
-      <rect x="15.5" y="16" width="8.5" height="16" fill="#9AA4B2" />
-      <rect x="24" y="23" width="9" height="9" fill="#C99412" />
+    <svg width={size} height={size} viewBox="78 68 368 368" aria-hidden="true" className="logo-mark">
+      <g strokeWidth="1.5" strokeLinejoin="round">
+        <polygon points="116.5,168 165,196 165,252 213.5,280 213.5,336 262,364 262,420 116.5,336" fill="#C10404" stroke="#C10404" />
+        <g fill="#7D0202" stroke="#7D0202">
+          <polygon points="310.5,112 310.5,168 165,252 165,196" />
+          <polygon points="359,196 359,252 213.5,336 213.5,280" />
+          <polygon points="407.5,280 407.5,336 262,420 262,364" />
+        </g>
+        <g fill="#E81E1E" stroke="#E81E1E">
+          <polygon points="262,84 310.5,112 165,196 116.5,168" />
+          <polygon points="310.5,168 359,196 213.5,280 165,252" />
+          <polygon points="359,252 407.5,280 262,364 213.5,336" />
+        </g>
+      </g>
     </svg>
   );
 }

@@ -1849,11 +1849,6 @@ select:focus {
 .table.mini td:first-child {
   padding-left: 0;
 }
-@media screen {
-  :root[data-theme='dark'] .logo-mark > rect:first-child {
-    fill: #262d38;
-  }
-}
 .metric-label {
   justify-content: flex-start;
 }
