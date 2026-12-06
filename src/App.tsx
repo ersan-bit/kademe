@@ -3,6 +3,7 @@ import {
   Calculator,
   ChartNoAxesColumnDecreasing,
   ClipboardPen,
+  Handshake,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,6 +19,7 @@ import { AnalysisScreen } from './screens/AnalysisScreen';
 import { TiersScreen } from './screens/TiersScreen';
 import { ResultsScreen } from './screens/ResultsScreen';
 import { StepsScreen } from './screens/StepsScreen';
+import { NegotiationScreen } from './screens/NegotiationScreen';
 import { ScenariosScreen } from './screens/ScenariosScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { HelpScreen } from './screens/HelpScreen';
@@ -30,6 +32,7 @@ const NAV: { id: ScreenId; label: string; hint: string; icon: LucideIcon }[] = [
   { id: 'kademeler', label: 'Fiyat kademeleri', hint: 'Sınırlar ve birim fiyatlar', icon: ChartNoAxesColumnDecreasing },
   { id: 'sonuclar', label: 'Sonuçlar', hint: 'Öneri, maliyet ve grafikler', icon: Target },
   { id: 'adimlar', label: 'Hesap adımları', hint: 'Adaylar ve formüller', icon: Sigma },
+  { id: 'pazarlik', label: 'Pazarlık asistanı', hint: 'Fiyat ve sınır hedefleri', icon: Handshake },
   { id: 'senaryolar', label: 'Senaryolar', hint: 'Kaydet ve karşılaştır', icon: Layers },
 ];
 
@@ -42,6 +45,7 @@ const TITLES: Record<ScreenId, string> = {
   kademeler: 'Fiyat kademeleri',
   sonuclar: 'Sonuçlar',
   adimlar: 'Hesap adımları',
+  pazarlik: 'Pazarlık asistanı',
   senaryolar: 'Senaryolar',
   ayarlar: 'Ayarlar',
   yardim: 'Yardım',
@@ -95,7 +99,7 @@ export default function App() {
         setNotice({ kind: 'error', text: 'Excel raporu için önce Hesapla’ya basın.' });
         return;
       }
-      exportExcel(s.analysis, s.calcDraft, s.scenarios).then((r) => {
+      exportExcel(s.analysis, s.calcDraft, s.scenarios, s.nego).then((r) => {
         if (r.ok && r.path) setNotice({ kind: 'ok', text: `Excel raporu kaydedildi: ${r.path}` });
         else if (r.ok) setNotice({ kind: 'ok', text: 'Excel raporu indirildi.' });
         else if (r.error) setNotice({ kind: 'error', text: `Excel raporu kaydedilemedi: ${r.error}` });
@@ -104,16 +108,16 @@ export default function App() {
     window.kademeGo = (id: string) => {
       if ((['ayarlar', 'yardim'] as string[]).includes(id)) go(id as ScreenId);
     };
-  }, [s.analysis, s.calcDraft, s.scenarios, setNotice, go]);
+  }, [s.analysis, s.calcDraft, s.scenarios, s.nego, setNotice, go]);
 
   const needsAttention = (id: ScreenId): boolean => {
     if (id === 'analiz') return s.showErrors && Object.keys(s.validation.fieldErrors).length > 0;
     if (id === 'kademeler') return s.showErrors && s.validation.tierErrors.some((e) => e.upper || e.price);
-    if (id === 'sonuclar' || id === 'adimlar') return s.stale;
+    if (id === 'sonuclar' || id === 'adimlar' || id === 'pazarlik') return s.stale;
     return false;
   };
 
-  const resultScreen = screen === 'sonuclar' || screen === 'adimlar' || screen === 'senaryolar';
+  const resultScreen = screen === 'sonuclar' || screen === 'adimlar' || screen === 'pazarlik' || screen === 'senaryolar';
   const utilityScreen = screen === 'ayarlar' || screen === 'yardim';
   const calcIsPrimary = !s.analysis || s.stale || !resultScreen;
 
@@ -204,6 +208,7 @@ export default function App() {
           {screen === 'kademeler' && <TiersScreen />}
           {screen === 'sonuclar' && <ResultsScreen />}
           {screen === 'adimlar' && <StepsScreen />}
+          {screen === 'pazarlik' && <NegotiationScreen />}
           {screen === 'senaryolar' && <ScenariosScreen />}
           {screen === 'ayarlar' && <SettingsScreen />}
           {screen === 'yardim' && <HelpScreen />}

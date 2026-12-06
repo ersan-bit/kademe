@@ -35,6 +35,8 @@ function montaj(): Draft {
       { id: newTierId(), upper: '50.000', unlimited: false, price: '0,96' },
       { id: newTierId(), upper: '', unlimited: true, price: '0,94' },
     ],
+    L: '',
+    G: '365',
     legacyH: '',
   };
 }

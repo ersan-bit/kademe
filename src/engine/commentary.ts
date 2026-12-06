@@ -190,7 +190,7 @@ export function buildCommentary(A: Side, B: Side): Commentary {
     operations.push(`İki tarafta da her siparişte ${q(X.params, X.result.best.Q)} ${unit} alınır; depo ihtiyacı değişmez.`);
   }
   operations.push(
-    `Yılda ${fmt(cx.ordersPerYear, 2, 2)} sipariş, yaklaşık ${fmt(365 / cx.ordersPerYear, 0, 0)} günde bir (${yT}: ${fmt(cy.ordersPerYear, 2, 2)} sipariş, ${fmt(365 / cy.ordersPerYear, 0, 0)} günde bir).`,
+    `Yılda ${fmt(cx.ordersPerYear, 2, 2)} sipariş, yaklaşık ${fmt(X.params.yearDays / cx.ordersPerYear, 0, 0)} günde bir (${yT}: ${fmt(cy.ordersPerYear, 2, 2)} sipariş, ${fmt(Y.params.yearDays / cy.ordersPerYear, 0, 0)} günde bir).`,
   );
   const dV = cx.V - cy.V;
   if (Math.abs(dV) >= EPS_MONEY) {

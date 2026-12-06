@@ -2640,3 +2640,90 @@ kbd {
   font-weight: 400;
   margin-top: 2px;
 }
+
+/* Stok seviyesi ve yeniden sipariş noktası */
+.reorder {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr);
+  gap: 28px;
+  align-items: start;
+}
+.reorder-note {
+  margin: 12px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.reorder-facts dt .katex {
+  font-size: 0.95em;
+}
+@media (max-width: 1180px) {
+  .reorder {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .reorder.reorder-print {
+    display: block;
+  }
+  .reorder-print .reorder-note {
+    font-size: 9.5px;
+    margin: 4px 0 6px;
+  }
+}
+
+/* Pazarlık asistanı */
+.nego-base {
+  max-width: 560px;
+}
+.nego-edit {
+  max-width: 820px;
+}
+.cell-input.changed {
+  border-color: var(--ochre);
+  background: var(--ochre-wash);
+}
+.nego-table td {
+  vertical-align: middle;
+}
+.nego-text {
+  white-space: normal;
+  min-width: 320px;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+.nego-verdict {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+.nego-hint {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+}
+.nego-save {
+  margin-top: 18px;
+  max-width: 640px;
+}
+.nego-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+.nego-target-input {
+  width: 240px;
+}
+.nego-target-text {
+  margin: 0;
+  font-size: 0.92rem;
+}
+@media print {
+  .print-report .nego-text {
+    min-width: 0;
+    font-size: 9.5px;
+  }
+  .print-report .nego-verdict {
+    margin: 4px 0 0;
+    font-size: 10.5px;
+  }
+}

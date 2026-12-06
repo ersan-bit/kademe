@@ -26,6 +26,10 @@ export interface AnalysisDraft {
   /** Stok bulundurma maliyetinin hesaplandığı stok düzeyi: ortalama (Ī) veya en büyük (I_enb) */
   stockBasis: StockBasis;
   tiers: TierDraft[];
+  /** Teslim süresi L (gün); boş bırakılabilir (o zaman yeniden sipariş noktası hesaplanmaz) */
+  L: string;
+  /** Yıllık çalışma günü G (gün/yıl) */
+  G: string;
   /**
    * Eski sürümde girilmiş birim depolama maliyeti (h > 0) kaldırıldıysa kullanıcıya gösterilen
    * değerin metni (ör. "0,1 TL/adet/ay"); yoksa boş.
@@ -33,7 +37,7 @@ export interface AnalysisDraft {
   legacyH: string;
 }
 
-export type FieldKey = 'D' | 'A1' | 'A2' | 'i' | 'customUnitLabel';
+export type FieldKey = 'D' | 'A1' | 'A2' | 'i' | 'L' | 'G' | 'customUnitLabel';
 
 export interface ValidationResult {
   ok: boolean;
@@ -71,6 +75,8 @@ export function emptyDraft(defaults: DraftDefaults = BUILTIN_DEFAULTS): Analysis
     i: '',
     stockBasis: 'ortalama',
     tiers: [{ id: newTierId(), upper: '', unlimited: true, price: '' }],
+    L: '',
+    G: '365',
     legacyH: '',
   };
 }
@@ -105,6 +111,8 @@ export function normalizeDraft(raw: unknown): AnalysisDraft {
     i: str(d.i, ''),
     stockBasis: d.stockBasis === 'enb' ? 'enb' : 'ortalama',
     tiers: tiers.length ? tiers : base.tiers,
+    L: str(d.L, ''),
+    G: str(d.G, '365'),
     legacyH: typeof d.legacyH === 'string' ? d.legacyH : legacyHText(d, unit, currency),
   };
 }
@@ -168,6 +176,12 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
   const A2 = numField(d.A2, 'İlave parti maliyeti (A₂)', 'nonnegative');
   const i = numField(d.i, 'Yıllık stok bulundurma maliyeti oranı (i)', 'positive');
   if (D.error) fieldErrors.D = D.error;
+  // Teslim süresi isteğe bağlıdır; boşsa yeniden sipariş noktası hesaplanmaz.
+  const L = d.L.trim() === '' ? { value: null as number | null } : numField(d.L, 'Teslim süresi (L)', 'nonnegative');
+  const G = numField(d.G, 'Yıllık çalışma günü (G)', 'positive');
+  if (L.error) fieldErrors.L = L.error;
+  if (G.error) fieldErrors.G = G.error;
+  else if ((G.value as number) > 366) fieldErrors.G = 'Yıllık çalışma günü (G) en çok 366 olabilir.';
   if (A1.error) fieldErrors.A1 = A1.error;
   if (A2.error) fieldErrors.A2 = A2.error;
   if (i.error) fieldErrors.i = i.error;
@@ -240,6 +254,8 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
         iPercent: i.value as number,
         stockBasis: d.stockBasis === 'enb' ? 'enb' : 'ortalama',
         tiers,
+        leadDays: L.value,
+        yearDays: G.value as number,
       }
     : null;
   return { ok, input, fieldErrors, tierErrors, generalErrors };

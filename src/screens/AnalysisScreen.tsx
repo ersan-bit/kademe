@@ -239,6 +239,40 @@ export function AnalysisScreen() {
             </div>
           )}
         </FormSection>
+
+        <FormSection
+          title="Teslim süresi ve çalışma günleri"
+          description="Yeniden sipariş noktası (R) ve siparişler arası süre için. Teslim süresi boş bırakılırsa sipariş miktarı yine hesaplanır, yalnız R hesaplanmaz."
+        >
+          <div className="grid-2">
+            <Field
+              id="L"
+              symbol="L"
+              label="Teslim süresi"
+              unit="gün"
+              value={draft.L}
+              onChange={(v) => set('L', v)}
+              error={err('L')}
+              placeholder="İsteğe bağlı"
+              hint="Siparişin verilmesinden malın teslim alınmasına kadar geçen süre."
+            />
+            <Field
+              id="G"
+              symbol="G"
+              label="Yıllık çalışma günü"
+              unit="gün/yıl"
+              value={draft.G}
+              onChange={(v) => set('G', v)}
+              error={err('G')}
+              placeholder="365"
+              hint={
+                <>
+                  Talebin oluştuğu gün sayısı (ör. 365, 300 veya 250). Günlük talep <Tex math="d = D/G" />, yeniden sipariş noktası <Tex math="R = D\,L/G" /> olur.
+                </>
+              }
+            />
+          </div>
+        </FormSection>
       </div>
 
       <div className="screen-actions">

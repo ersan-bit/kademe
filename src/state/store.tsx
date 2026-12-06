@@ -1,11 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { analyze } from '../engine/engine';
 import { examplePackaging } from '../engine/examples';
-import { emptyDraft, normalizeDraft, validateDraft, type AnalysisDraft, type ValidationResult } from '../engine/validate';
+import { emptyDraft, normalizeDraft, validateDraft, type AnalysisDraft, type TierDraft, type ValidationResult } from '../engine/validate';
+import type { TargetMode } from '../engine/negotiation';
 import { STORAGE_KEYS, draftDefaults } from './settings';
 
-export type ScreenId = 'analiz' | 'kademeler' | 'sonuclar' | 'adimlar' | 'senaryolar' | 'ayarlar' | 'yardim';
-export const SCREEN_IDS: ScreenId[] = ['analiz', 'kademeler', 'sonuclar', 'adimlar', 'senaryolar', 'ayarlar', 'yardim'];
+export type ScreenId = 'analiz' | 'kademeler' | 'sonuclar' | 'adimlar' | 'pazarlik' | 'senaryolar' | 'ayarlar' | 'yardim';
+export const SCREEN_IDS: ScreenId[] = ['analiz', 'kademeler', 'sonuclar', 'adimlar', 'pazarlik', 'senaryolar', 'ayarlar', 'yardim'];
+
+/** Pazarlık asistanının girdileri (analiz girdilerinden ayrı saklanır; Hesapla gerektirmez) */
+export interface NegoState {
+  targetMode: TargetMode;
+  target: string;
+  /** "Ya şöyle olursa?" kademeleri; base, hangi hesaplanmış kademelere göre hazırlandığını gösterir */
+  whatIf: { base: string; tiers: TierDraft[] } | null;
+}
+export const NEGO_DEFAULT: NegoState = { targetMode: 'yuzde', target: '1', whatIf: null };
+const NEGO_KEY = 'kademe:pazarlik:v1';
 
 export interface Scenario {
   id: string;
@@ -118,6 +129,10 @@ interface Store {
   resetAll: () => void;
   openScenario: (id: string) => void;
   copyScenario: (id: string) => void;
+  nego: NegoState;
+  setNego: (updater: (n: NegoState) => NegoState) => void;
+  /** Hesaplanmış analizin kademeleri yerine verilen kademelerle yeni senaryo kaydeder */
+  saveAsScenario: (draft: AnalysisDraft, name: string) => Scenario;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -134,6 +149,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const resetting = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [nego, setNegoState] = useState<NegoState>(() => {
+    const raw = load<Partial<NegoState> | null>(NEGO_KEY, null);
+    if (!raw) return NEGO_DEFAULT;
+    return {
+      targetMode: raw.targetMode === 'tutar' ? 'tutar' : 'yuzde',
+      target: typeof raw.target === 'string' ? raw.target : NEGO_DEFAULT.target,
+      whatIf:
+        raw.whatIf && typeof raw.whatIf.base === 'string' && Array.isArray(raw.whatIf.tiers)
+          ? { base: raw.whatIf.base, tiers: normalizeDraft({ tiers: raw.whatIf.tiers }).tiers }
+          : null,
+    };
+  });
+  useEffect(() => {
+    if (!resetting.current) save(NEGO_KEY, nego);
+  }, [nego]);
+  const setNego = useCallback((updater: (n: NegoState) => NegoState) => setNegoState(updater), []);
+
+  const saveAsScenario = useCallback((draft: AnalysisDraft, name: string): Scenario => {
+    const sc: Scenario = { id: uid(), name: name.trim() || 'Pazarlık senaryosu', savedAt: new Date().toISOString(), draft: clone(draft) };
+    setScenarios((list) => [sc, ...list]);
+    return sc;
+  }, []);
   const [notice, setNotice] = useState<Store['notice']>(null);
 
   useEffect(() => {
@@ -306,6 +343,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     resetAll,
     openScenario,
     copyScenario,
+    nego,
+    setNego,
+    saveAsScenario,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

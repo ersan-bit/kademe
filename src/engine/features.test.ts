@@ -196,7 +196,7 @@ describe('Excel çalışma kitabı', () => {
     const bytes = await buildWorkbook(a, d, [{ id: 's1', name: 'Koli', savedAt: new Date().toISOString(), draft: d }]);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes.buffer as ArrayBuffer);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Özet', 'Girdiler', 'Adaylar', 'Maliyet eğrisi', 'Senaryolar']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Özet', 'Girdiler', 'Adaylar', 'Maliyet eğrisi', 'Pazarlık', 'Senaryolar']);
     // Q* formülü ve önbellekteki sonuç programla aynı
     let found = false;
     wb.getWorksheet('Adaylar')!.eachRow((row) =>

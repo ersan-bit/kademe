@@ -80,6 +80,8 @@ export function buildParams(input: ModelInput): Params {
     iPercent: input.iPercent,
     stockBasis: input.stockBasis,
     tiers,
+    leadDays: input.leadDays ?? null,
+    yearDays: input.yearDays ?? 365,
   };
 }
 

@@ -19,6 +19,8 @@ import {
 } from '../components/common';
 import { ModelDerivation, texTierQ0 } from '../components/ModelFormulas';
 import { Decision, NOT_VALID } from '../components/Decision';
+import { reorderSentence, reorderTex } from '../components/Reorder';
+import { cycleDays, reorderPoint } from '../engine/reorder';
 import { Tex } from '../components/Tex';
 import { fmt, fmtMoney, fmtPrice } from '../engine/format';
 import type { Candidate, CandidateSource, Params, TierAnalysis } from '../engine/types';
@@ -34,6 +36,32 @@ export const SOURCE_LABEL: Record<CandidateSource, string> = {
 /** Aday tablosunun açıklaması (ekran ve PDF raporu) */
 export const CANDIDATE_RULE =
   'Her kademenin teorik miktarı Qⱼ⁰ kendi aralığına düşüyorsa geçerli çözümdür; sayılabilir birimlerde aşağı ve yukarı tam sayıya yuvarlanır, ondalıklı birimlerde olduğu gibi kullanılır. Aralığına düşmeyen kademeler elenir; indirim sınırları ayrıca aday yapılmaz. Geçerli adaylar aynı K(Q) ile karşılaştırılır.';
+
+/** Yeniden sipariş noktasının adım adım hesabı */
+function ReorderSteps({ params, Q }: { params: Params; Q: number }) {
+  const rp = reorderPoint(params, Q);
+  if (!rp) {
+    const T = cycleDays(params, Q);
+    return (
+      <div className="formula-list">
+        <Tex
+          block
+          math={`T = \\dfrac{G\\,Q^*}{D} = \\dfrac{${txNum(params.yearDays)} \\times ${txQ(params, Q)}}{${txNum(params.D)}} = ${tx(T, 0, 1)}${txUnit('gün')}`}
+        />
+        <p className="muted">Teslim süresi (L) girilmediği için yeniden sipariş noktası hesaplanmadı. Analiz oluştur ekranında girebilirsiniz.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="formula-list">
+      {reorderTex(params, Q, rp).map((m) => (
+        <Tex key={m} block math={m} />
+      ))}
+      {rp.rounded && <p className="muted">Sayılabilir birimde R yukarı yuvarlanır: stoksuz kalmaya izin verilmediğinden sipariş, teslim süresindeki talebi karşılayacak düzeyde verilir.</p>}
+      <p>{reorderSentence(params, rp)}</p>
+    </div>
+  );
+}
 
 export function StepsScreen() {
   const { analysis } = useStore();
@@ -71,7 +99,14 @@ export function StepsScreen() {
         <CandidateTable analysis={analysis} interactive />
       </Section>
 
-      <Section title="4. Sonuç">
+      <Section
+        title="4. Yeniden sipariş noktası"
+        description="Talep yıl boyunca sabit hızla oluşur: günlük talep d = D/G. Sipariş, teslim süresi (L) boyunca oluşacak talep kadar stok kaldığında verilir."
+      >
+        <ReorderSteps params={params} Q={analysis.result.best.Q} />
+      </Section>
+
+      <Section title="5. Sonuç">
         <Decision analysis={analysis} compact />
       </Section>
     </div>

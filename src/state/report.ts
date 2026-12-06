@@ -1,5 +1,5 @@
 import type { AnalysisDraft } from '../engine/validate';
-import type { Analysis, Scenario } from './store';
+import type { Analysis, NegoState, Scenario } from './store';
 
 type SaveResult = { ok: boolean; path?: string; error?: string; printed?: boolean };
 
@@ -15,7 +15,7 @@ export function reportFileName(draft: AnalysisDraft | null, ext: 'pdf' | 'xlsx' 
 }
 
 /**
- * Bütün ekranları kapsayan raporu PDF olarak verir. Masaüstü programında doğrudan
+ * Analiz raporunu PDF olarak verir. Masaüstü programında doğrudan
  * dosyaya kaydeder; tarayıcıda yazdırma penceresini açar (hedef: PDF olarak kaydet).
  */
 export async function exportReport(draft: AnalysisDraft | null): Promise<SaveResult> {
@@ -45,10 +45,10 @@ export async function saveBytes(fileName: string, data: Uint8Array, kind: 'xlsx'
 }
 
 /** Canlı formüllü Excel çalışma kitabını üretip kaydeder. Excel kütüphanesi ilk kullanımda yüklenir. */
-export async function exportExcel(analysis: Analysis, draft: AnalysisDraft, scenarios: Scenario[]): Promise<SaveResult> {
+export async function exportExcel(analysis: Analysis, draft: AnalysisDraft, scenarios: Scenario[], nego?: NegoState): Promise<SaveResult> {
   try {
     const { buildWorkbook } = await import('../excel/workbook');
-    const bytes = await buildWorkbook(analysis, draft, scenarios);
+    const bytes = await buildWorkbook(analysis, draft, scenarios, nego);
     return await saveBytes(reportFileName(draft, 'xlsx'), bytes, 'xlsx');
   } catch (err) {
     return { ok: false, error: String((err as Error)?.message ?? err) };

@@ -14,6 +14,8 @@ export function examplePackaging(): AnalysisDraft {
     A2: '50',
     i: '20',
     stockBasis: 'ortalama',
+    L: '',
+    G: '365',
     legacyH: '',
     tiers: [
       { id: newTierId(), upper: '500', unlimited: false, price: '50' },

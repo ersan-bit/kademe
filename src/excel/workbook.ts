@@ -10,7 +10,9 @@ import { CURRENCY_LABEL } from '../engine/types';
 import type { AnalysisDraft } from '../engine/validate';
 import { draftUnitLabel } from '../engine/validate';
 import { getSettings } from '../state/settings';
-import { analysisOf, type Analysis, type Scenario } from '../state/store';
+import { analysisOf, NEGO_DEFAULT, type Analysis, type NegoState, type Scenario } from '../state/store';
+import { reorderPoint } from '../engine/reorder';
+import { negoSummary, tiersKey, whatIfOf } from '../engine/negoReport';
 
 /** Stok maliyeti hesaplama yöntemi seçenekleri (Girdiler sayfasındaki açılır liste) */
 const BASIS_AVG = 'Ortalama stok (Ī)';
@@ -89,7 +91,7 @@ const sectionTitle = (ws: WS, row: number, text: string) => {
 };
 
 /** Çalışma kitabını üretir ve .xlsx baytlarını döner. */
-export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, scenarios: Scenario[]): Promise<Uint8Array> {
+export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, scenarios: Scenario[], nego: NegoState = NEGO_DEFAULT): Promise<Uint8Array> {
   const { params: p, result, comparison } = analysis;
   const settings = getSettings();
   const unit = p.unitLabel;
@@ -108,6 +110,7 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   const wsIn = wb.addWorksheet('Girdiler', { properties: { tabColor: { argb: C.inputBorder } } });
   const wsCand = wb.addWorksheet('Adaylar');
   const wsCurve = wb.addWorksheet('Maliyet eğrisi');
+  const wsNego = wb.addWorksheet('Pazarlık');
   const wsScn = wb.addWorksheet('Senaryolar');
 
   // -------------------------------------------------------------------------
@@ -160,6 +163,17 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
       fmt: '0.0',
     },
     { label: 'Toplam sipariş maliyeti', sym: 'A', value: f('Siparis_A1+Ilave_A2', p.A), unit: `${cur}/sipariş`, note: 'A = A₁ + A₂ (sıfırdan büyük olmalı).', name: 'Toplam_A', fmt: NUM_FMT },
+    {
+      label: 'Teslim süresi',
+      sym: 'L',
+      value: p.leadDays,
+      unit: 'gün',
+      note: 'Siparişten teslim almaya kadar geçen süre. Boş bırakılırsa yeniden sipariş noktası hesaplanmaz.',
+      name: 'Teslim_L',
+      fmt: 'General',
+      isInput: true,
+    },
+    { label: 'Yıllık çalışma günü', sym: 'G', value: p.yearDays, unit: 'gün/yıl', note: 'Talebin oluştuğu gün sayısı; günlük talep d = D/G.', name: 'Yil_gunu', fmt: 'General', isInput: true },
   ];
   inRows.forEach((r, n) => {
     const row = 5 + n;
@@ -421,14 +435,27 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
   s++;
   header(wsSum, s, ['Gösterge', 'Excel’in hesapladığı (canlı)', 'Programın hesapladığı (rapor anında)', 'Birim', 'Durum']);
   s++;
-  const sumRows: { label: string; formula: string; prog: number; fmt: string; unit: string }[] = [
+  const rp = reorderPoint(p, best.Q);
+  const NO_L = 'Teslim süresi girilmedi';
+  const rFormula = p.integer ? 'CEILING(MAX(0,Talep_D*Teslim_L/Yil_gunu-1E-9),1)' : 'Talep_D*Teslim_L/Yil_gunu';
+  const sumRows: { label: string; formula: string; prog: number | string; fmt: string; unit: string; name?: string }[] = [
     { label: 'Önerilen sipariş miktarı Q*', formula: 'Q_yildiz', prog: best.Q, fmt: qf, unit },
     { label: 'Q*’ın düştüğü kademe aralığı (j)', formula: 'Kademe_yildiz', prog: result.bestTier.j, fmt: '0', unit: '. kademe aralığı' },
     { label: 'Yıllık toplam maliyet K(Q*)', formula: 'K_yildiz', prog: best.cost.total, fmt: mf, unit: `${cur}/yıl` },
     { label: 'Bir siparişin tutarı V(Q*)', formula: 'V_yildiz', prog: best.cost.V, fmt: mf, unit: cur },
     { label: 'Ortalama birim maliyet V(Q*)/Q*', formula: 'V_yildiz/Q_yildiz', prog: best.cost.avgUnitCost, fmt: '#,##0.0000', unit: `${cur}/${unit}` },
     { label: 'Yıllık sipariş sayısı D/Q*', formula: 'Talep_D/Q_yildiz', prog: best.cost.ordersPerYear, fmt: NUM_FMT, unit: 'sipariş/yıl' },
-    { label: 'Siparişler arası süre (365 gün/yıl)', formula: '365*Q_yildiz/Talep_D', prog: (365 * best.Q) / p.D, fmt: '#,##0.0', unit: 'gün' },
+    { label: 'Siparişler arası süre T = G·Q*/D', formula: 'Yil_gunu*Q_yildiz/Talep_D', prog: (p.yearDays * best.Q) / p.D, fmt: '#,##0.0', unit: 'gün' },
+    {
+      label: `Yeniden sipariş noktası R = D·L/G (stok pozisyonu${p.integer ? '; yukarı yuvarlanır' : ''})`,
+      formula: `IF(Teslim_L="","${NO_L}",${rFormula})`,
+      prog: rp ? rp.R : NO_L,
+      fmt: qf,
+      unit,
+      name: 'R_noktasi',
+    },
+    { label: 'Sipariş anında yoldaki sipariş sayısı m = ⌊R/Q*⌋', formula: `IF(ISNUMBER(R_noktasi),INT(R_noktasi/Q_yildiz+1E-9),"${NO_L}")`, prog: rp ? rp.inTransit : NO_L, fmt: '0', unit: 'sipariş', name: 'R_yoldaki' },
+    { label: 'Sipariş anında eldeki stok R − m·Q*', formula: `IF(ISNUMBER(R_noktasi),R_noktasi-R_yoldaki*Q_yildiz,"${NO_L}")`, prog: rp ? rp.onHand : NO_L, fmt: qf, unit },
     { label: 'Yıllık birim stok bulundurma maliyeti h(Q*) = i·V(Q*)/Q*', formula: 'Oran_i*V_yildiz/Q_yildiz', prog: best.cost.hQ, fmt: '#,##0.0000', unit: `${cur}/${unit}/yıl` },
     { label: 'Stok düzeyi: Ī = Q*/2 veya I_enb = Q*', formula: 'Stok_k*Q_yildiz', prog: best.cost.stock, fmt: p.decimals === 0 ? '#,##0.0' : qf, unit },
     { label: 'Yıllık stok bulundurma maliyeti: i·V(Q*)/2 veya i·V(Q*)', formula: 'Stok_k*Oran_i*V_yildiz', prog: best.cost.holding, fmt: mf, unit: `${cur}/yıl` },
@@ -442,13 +469,17 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     const live = wsSum.getCell(s, 2);
     live.value = f(rr.formula, rr.prog);
     live.numFmt = rr.fmt;
+    if (rr.name) live.name = rr.name;
     live.font = { bold: true };
     const prog = wsSum.getCell(s, 3);
     prog.value = rr.prog;
     prog.numFmt = rr.fmt;
     prog.font = { color: { argb: C.muted } };
     wsSum.getCell(s, 4).value = rr.unit;
-    wsSum.getCell(s, 5).value = f(`IF(ABS(B${s}-C${s})<=1E-6*MAX(1,ABS(C${s})),"Aynı","Girdiler değişti")`, 'Aynı');
+    wsSum.getCell(s, 5).value = f(
+      `IF(AND(ISNUMBER(B${s}),ISNUMBER(C${s})),IF(ABS(B${s}-C${s})<=1E-6*MAX(1,ABS(C${s})),"Aynı","Girdiler değişti"),IF(B${s}=C${s},"Aynı","Girdiler değişti"))`,
+      'Aynı',
+    );
     for (let c = 1; c <= 5; c++) bordered(wsSum.getCell(s, c));
     s++;
   }
@@ -501,7 +532,8 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     'Ortalama stok üzerinden (Ī = Q/2): K(Q) = [A + V(Q)]·D/Q + i·V(Q)/2, Qⱼ⁰ = √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(i·cⱼ)}.',
     'En büyük stok üzerinden (I_enb = Q): K(Q) = [A + V(Q)]·D/Q + i·V(Q), Qⱼ⁰ = √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(i·cⱼ)}.',
     `Bu raporda stok maliyeti ${p.stockBasis === 'enb' ? 'en büyük stok (I_enb)' : 'ortalama stok (Ī)'} üzerinden hesaplanmıştır; Girdiler sayfasından değiştirilebilir.`,
-    'Sayfalar: Girdiler (sarı hücreler değiştirilebilir), Adaylar (kademe analizi ve K(Q) karşılaştırması), Maliyet eğrisi (grafik çizmek için Q–K(Q)–V(Q) tablosu), Senaryolar (kayıtlı senaryoların özeti).',
+    'Yeniden sipariş noktası: d = D/G, T = G·Q*/D, R = D·L/G (stok pozisyonu = eldeki + yoldaki). L > T ise sipariş anında m = ⌊R/Q*⌋ sipariş yoldadır ve eldeki stok R − m·Q* olur.',
+    'Sayfalar: Girdiler (sarı hücreler değiştirilebilir), Adaylar (kademe analizi ve K(Q) karşılaştırması), Maliyet eğrisi (grafik çizmek için Q–K(Q)–V(Q) tablosu), Pazarlık (rapor anındaki pazarlık hesapları), Senaryolar (kayıtlı senaryoların özeti).',
   ];
   for (const line of modelLines) {
     wsSum.getCell(s, 1).value = line;
@@ -539,6 +571,10 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
     cr++;
   }
   wsCurve.views = [{ state: 'frozen', ySplit: 4 }];
+
+  // -------------------------------------------------------------------------
+  // Pazarlık (sabit değerler)
+  buildNegoSheet(wsNego, analysis, draft, nego, qf, mf);
 
   // -------------------------------------------------------------------------
   // Senaryolar (sabit değerler)
@@ -580,6 +616,132 @@ export async function buildWorkbook(analysis: Analysis, draft: AnalysisDraft, sc
 
   const buf = await wb.xlsx.writeBuffer();
   return new Uint8Array(buf as ArrayBuffer);
+}
+
+/** Pazarlık sayfası: programın Pazarlık asistanı ekranındaki hesaplar (rapor anındaki değerler) */
+function buildNegoSheet(ws: WS, analysis: Analysis, draft: AnalysisDraft, nego: NegoState, qf: string, mf: string) {
+  const { params: p } = analysis;
+  const cur = CURRENCY_LABEL[p.currency];
+  const unit = p.unitLabel;
+  const sm = negoSummary(p, nego.targetMode, nego.target);
+  title(ws, 'Pazarlık analizi', 'Rapor anındaki değerlerdir; bu sayfada formül yoktur. Her satırda yalnız bir kademenin fiyatı veya sınırı değiştirilir, diğer bütün girdiler aynı kalır.');
+  ws.columns = [{ width: 12 }, { width: 22 }, { width: 18 }, { width: 22 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 18 }, { width: 60 }];
+  const range = (t: (typeof p.tiers)[number]) => (t.upper === null ? `${fmtPlain(t.lower, p.decimals)} üzeri` : `${fmtPlain(t.lower, p.decimals)} – ${fmtPlain(t.upper, p.decimals)}`);
+  const put = (row: number, values: ExcelJS.CellValue[], fmts: (string | undefined)[] = []) => {
+    values.forEach((v, k) => {
+      const c = ws.getCell(row, k + 1);
+      c.value = v;
+      if (fmts[k]) c.numFmt = fmts[k] as string;
+      bordered(c);
+    });
+  };
+  let r = 4;
+  ws.getCell(r, 1).value = 'Mevcut yıllık toplam maliyet K(Q*)';
+  ws.getCell(r, 4).value = sm.K0;
+  ws.getCell(r, 4).numFmt = mf;
+  ws.getCell(r, 5).value = `${cur}/yıl`;
+  r++;
+  ws.getCell(r, 1).value = 'Hedef yıllık tasarruf';
+  if (sm.saving !== null && sm.Kt !== null) {
+    ws.getCell(r, 4).value = sm.saving;
+    ws.getCell(r, 4).numFmt = mf;
+    ws.getCell(r, 5).value = `${cur}/yıl (hedef K ≤ ${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(sm.Kt)} ${cur}/yıl)`;
+  } else ws.getCell(r, 4).value = sm.targetError ?? '—';
+  r += 2;
+
+  // Ya şöyle olursa?
+  const baseKey = tiersKey(draft.tiers);
+  const wiTiers = nego.whatIf && nego.whatIf.base === baseKey ? nego.whatIf.tiers : null;
+  const wi = wiTiers && tiersKey(wiTiers) !== baseKey ? whatIfOf(draft, wiTiers) : null;
+  if (wi?.analysis) {
+    sectionTitle(ws, r, 'Görüşülen teklif (ya şöyle olursa?)');
+    r++;
+    header(ws, r, ['Kademe', `Mevcut aralık (${unit})`, `Mevcut fiyat (${cur}/${unit})`, `Yeni aralık (${unit})`, `Yeni fiyat (${cur}/${unit})`]);
+    r++;
+    p.tiers.forEach((t, k) => {
+      const n = wi.analysis!.params.tiers[k];
+      put(r, [t.j, range(t), t.price, n ? range(n) : '—', n ? n.price : '—'], [undefined, undefined, PRICE_FMT, undefined, PRICE_FMT]);
+      r++;
+    });
+    r++;
+    const a = analysis.result.best.cost;
+    const b = wi.analysis.result.best.cost;
+    header(ws, r, ['Gösterge', '', 'Mevcut teklif', 'Yeni teklif', 'Fark']);
+    r++;
+    const rows: [string, number, number, string][] = [
+      [`Önerilen sipariş miktarı Q* (${unit})`, a.Q, b.Q, qf],
+      ['Q*’ın düştüğü kademe', analysis.result.bestTier.j, wi.analysis.result.bestTier.j, '0'],
+      ['Yıllık sipariş sayısı', a.ordersPerYear, b.ordersPerYear, NUM_FMT],
+      [`Bir siparişin tutarı (${cur})`, a.V, b.V, mf],
+      [`Ortalama birim maliyet (${cur}/${unit})`, a.avgUnitCost, b.avgUnitCost, '#,##0.0000'],
+      [`Yıllık toplam maliyet K(Q*) (${cur}/yıl)`, a.total, b.total, mf],
+    ];
+    for (const [label, x, y, fm] of rows) {
+      put(r, [label, '', x, y, y - x], [undefined, undefined, fm, fm, fm]);
+      ws.mergeCells(r, 1, r, 2);
+      r++;
+    }
+    r++;
+  }
+
+  if (sm.Kt !== null) {
+    sectionTitle(ws, r, 'Hedef tasarruf için gereken fiyat');
+    r++;
+    header(ws, r, ['Kademe', `Aralık (${unit})`, `Mevcut fiyat (${cur}/${unit})`, 'Gereken en yüksek fiyat', 'Gereken indirim oranı', 'Yeni Q*', 'Yeni kademe', `Yeni K(Q*) (${cur}/yıl)`, 'Not']);
+    r++;
+    for (const x of sm.prices) {
+      const t = p.tiers[x.j - 1];
+      if (x.price !== null && x.solution) {
+        put(r, [x.j, range(t), x.current, x.price, (x.current - x.price) / x.current, x.solution.Q, x.solution.tierJ, x.solution.total, ''], [undefined, undefined, PRICE_FMT, PRICE_FMT, PCT_FMT, qf, '0', mf]);
+      } else {
+        put(r, [x.j, range(t), x.current, 'Ulaşılamaz', '', '', '', '', `Fiyat alt sınırına inse bile yılda en fazla ${fmtPlain(x.maxSaving, 2)} ${cur} kazanılır.`], [undefined, undefined, PRICE_FMT]);
+      }
+      r++;
+    }
+    r++;
+  }
+
+  sectionTitle(ws, r, 'Kademeyi seçilir kılan fiyat');
+  r++;
+  header(ws, r, ['Kademe', `Aralık (${unit})`, `Mevcut fiyat (${cur}/${unit})`, 'Eşik fiyat', 'Durum', 'Yeni Q*', 'Yeni kademe', `Yeni K(Q*) (${cur}/yıl)`, 'Anlamı']);
+  r++;
+  for (const x of sm.switches) {
+    const t = p.tiers[x.j - 1];
+    const status = x.kind === 'oneri' ? 'Öneri bu kademede' : x.kind === 'gecis' ? 'Geçiş mümkün' : 'Geçiş yok';
+    const meaning =
+      x.kind === 'oneri'
+        ? x.price === null
+          ? 'İlk kademenin fiyatı için üst sınır yoktur.'
+          : x.holdsToCap
+            ? 'Fiyat önceki kademenin fiyatına kadar çıksa da öneri bu kademede kalır.'
+            : 'Fiyat eşiği aşarsa öneri başka kademeye geçer.'
+        : x.kind === 'gecis'
+          ? 'Fiyat eşik değere veya altına inerse öneri bu kademeye geçer.'
+          : 'Fiyat sıralaması korunarak öneri bu kademeye geçmez.';
+    put(
+      r,
+      [x.j, range(t), x.current, x.price ?? '—', status, x.solution && x.kind === 'gecis' ? x.solution.Q : '', x.solution && x.kind === 'gecis' ? x.solution.tierJ : '', x.solution && x.kind === 'gecis' ? x.solution.total : '', meaning],
+      [undefined, undefined, PRICE_FMT, PRICE_FMT, undefined, qf, '0', mf],
+    );
+    r++;
+  }
+  r++;
+
+  if (sm.Kt !== null && sm.boundaries.length) {
+    sectionTitle(ws, r, 'Kademe sınırı değişirse');
+    r++;
+    header(ws, r, ['Sınır', `Mevcut (${unit})`, `Gereken en yüksek sınır (${unit})`, 'Değişim oranı', '', 'Yeni Q*', 'Yeni kademe', `Yeni K(Q*) (${cur}/yıl)`, 'Not']);
+    r++;
+    for (const b of sm.boundaries) {
+      if (b.upper !== null && b.solution) {
+        put(r, [`N${sub(b.j)}`, b.current, b.upper, (b.upper - b.current) / b.current, '', b.solution.Q, b.solution.tierJ, b.solution.total, ''], [undefined, qf, qf, PCT_FMT, undefined, qf, '0', mf]);
+      } else {
+        put(r, [`N${sub(b.j)}`, b.current, 'Ulaşılamaz', '', '', '', '', '', `Sınır ${fmtPlain(b.minUpper, p.decimals)} düzeyine inse bile yılda en fazla ${fmtPlain(b.maxSaving, 2)} ${cur} kazanılır.`], [undefined, qf]);
+      }
+      r++;
+    }
+  }
+  ws.views = [{ state: 'frozen', ySplit: 3 }];
 }
 
 function fmtPlain(n: number, decimals: number): string {

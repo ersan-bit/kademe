@@ -18,6 +18,7 @@ import {
   unitL,
 } from '../components/common';
 import { Decision } from '../components/Decision';
+import { ReorderPanel } from '../components/Reorder';
 import { Staircase } from '../components/Staircase';
 import { Tex } from '../components/Tex';
 import { fmt, fmtMoney, fmtPct } from '../engine/format';
@@ -129,6 +130,14 @@ export function ResultsScreen() {
         <CostCharts result={result} />
       </Section>
 
+      <Section
+        title="Stok seviyesi ve yeniden sipariş noktası"
+        description="Siparişler arası süre ve yeniden sipariş noktası, Analiz oluştur ekranındaki teslim süresi (L) ve yıllık çalışma günü (G) ile hesaplanır."
+        className="no-print"
+      >
+        <ReorderPanel params={params} Q={best.Q} />
+      </Section>
+
       <Section title="Karar" className="no-print">
         <Decision analysis={analysis} />
       </Section>
@@ -226,7 +235,7 @@ export function CostTable({ params, cost }: { params: Params; cost: CostBreakdow
   );
 }
 
-/** Bütün ekranları kapsayan raporu PDF olarak verir. */
+/** Analiz raporunu PDF olarak verir. */
 export function ReportButton({ small = false }: { small?: boolean }) {
   const { analysis, calcDraft, setNotice } = useStore();
   const run = async () => {
@@ -239,7 +248,7 @@ export function ReportButton({ small = false }: { small?: boolean }) {
       className={`btn btn-secondary ${small ? 'btn-sm' : ''}`}
       onClick={run}
       disabled={!analysis}
-      title={analysis ? 'Bütün ekranları kapsayan raporu PDF olarak kaydeder' : 'Rapor için önce Hesapla’ya basın'}
+      title={analysis ? 'Analiz raporunu PDF olarak kaydeder' : 'Rapor için önce Hesapla’ya basın'}
       aria-label="Raporu PDF olarak al"
     >
       <FileText size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -250,12 +259,12 @@ export function ReportButton({ small = false }: { small?: boolean }) {
 
 /** Canlı formüllü Excel çalışma kitabını kaydeder (PDF'ten farklı içerik). */
 export function ExcelButton({ small = false }: { small?: boolean }) {
-  const { analysis, calcDraft, scenarios, setNotice } = useStore();
+  const { analysis, calcDraft, scenarios, nego, setNotice } = useStore();
   const [busy, setBusy] = useState(false);
   const run = async () => {
     if (!analysis || !calcDraft) return;
     setBusy(true);
-    const r = await exportExcel(analysis, calcDraft, scenarios);
+    const r = await exportExcel(analysis, calcDraft, scenarios, nego);
     setBusy(false);
     if (r.ok && r.path) setNotice({ kind: 'ok', text: `Excel raporu kaydedildi: ${r.path}` });
     else if (r.ok) setNotice({ kind: 'ok', text: 'Excel raporu indirildi.' });

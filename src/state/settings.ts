@@ -129,4 +129,4 @@ export function rememberSidebar(collapsed: boolean) {
 }
 
 /** Bütün yerel kayıtlar (Ayarlar > Veri yönetimi > Sıfırla) */
-export const STORAGE_KEYS = ['kademe:calisma:v2', 'kademe:senaryolar:v1', KEY, MENU_KEY, 'kademe:tema'];
+export const STORAGE_KEYS = ['kademe:calisma:v2', 'kademe:senaryolar:v1', 'kademe:pazarlik:v1', KEY, MENU_KEY, 'kademe:tema'];

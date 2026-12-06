@@ -5,6 +5,7 @@ import {
   CircleHelp,
   ClipboardPen,
   FileSpreadsheet,
+  Handshake,
   Keyboard,
   Layers,
   PlayCircle,
@@ -57,6 +58,12 @@ const GLOSSARY: { term: string; sym?: string; meaning: string; unit: string; exa
   { term: 'İkinci türev', sym: "K_j''(Q)", meaning: 'Kⱼ(Q)’nun ikinci türevi: 2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/Q³. Pozitif olduğundan Qⱼ⁰ kademe içinde en düşük maliyeti verir.', unit: 'para birimi/yıl/birim²', example: '' },
   { term: 'Teorik ekonomik sipariş miktarı', sym: 'Q_j^{0}', meaning: 'j. kademenin fiyat yapısıyla maliyeti en düşük yapan miktar; ortalama stokta √{2D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(icⱼ)}, en büyük stokta √{D[A + V(Nⱼ₋₁) − cⱼNⱼ₋₁]/(icⱼ)}. Yalnız kendi aralığına düşerse geçerli çözümdür.', unit: 'birim', example: 'Örnek analizde Q₃⁰ = 3.000' },
   { term: 'Önerilen sipariş miktarı', sym: 'Q^*', meaning: 'Yıllık toplam maliyeti en düşük yapan sipariş miktarı. Programın ana sonucudur.', unit: 'birim/sipariş', example: 'Q* = 3.000 adet' },
+  { term: 'Teslim süresi', sym: 'L', meaning: 'Siparişin verilmesinden malın teslim alınmasına kadar geçen süre. İsteğe bağlıdır; girilmezse yeniden sipariş noktası hesaplanmaz. Sıfır veya pozitif olmalı.', unit: 'gün', example: 'L = 10 gün' },
+  { term: 'Yıllık çalışma günü', sym: 'G', meaning: 'Talebin oluştuğu yıllık gün sayısı. Siparişler arası süre ve yeniden sipariş noktası bu gün sayısıyla hesaplanır; sipariş miktarını etkilemez. Varsayılan 365; en çok 366.', unit: 'gün/yıl', example: 'G = 365 veya 250 iş günü' },
+  { term: 'Günlük talep', sym: 'd', meaning: 'Bir günde kullanılan miktar: d = D/G.', unit: 'birim/gün', example: '8.000 / 365 = 21,92 adet/gün' },
+  { term: 'Siparişler arası süre', sym: 'T', meaning: 'Bir siparişin stoğu karşıladığı süre: T = Q/d = G·Q/D.', unit: 'gün', example: '365 × 3.000 / 8.000 = 136,9 gün' },
+  { term: 'Yeniden sipariş noktası', sym: 'R', meaning: 'Yeni siparişin verileceği stok düzeyi: R = d·L = D·L/G. Stok pozisyonu (eldeki + yoldaki) olarak verilir; sayılabilir birimde yukarı yuvarlanır, çünkü stoksuz kalmaya izin verilmez.', unit: 'birim', example: 'L = 10 gün: R = 8.000 × 10 / 365 = 219,2 → 220 adet' },
+  { term: 'Yoldaki sipariş sayısı', sym: 'm', meaning: 'Teslim süresi siparişler arası süreden uzunsa (L > T) sipariş verildiği anda henüz gelmemiş sipariş sayısı: m = ⌊R/Q*⌋. Eldeki stok R − m·Q* düzeyine indiğinde sipariş verilir.', unit: 'sipariş', example: 'L = 200 gün: R = 4.384, m = 1, eldeki 1.384 adet' },
   { term: 'İndirimsiz alım', sym: 'K_{\\text{ref}}', meaning: 'Karşılaştırma için: tedarikçi hiç indirim yapmasa ve her birime ilk kademe fiyatını uygulasa en iyi sonuç ne olurdu?', unit: 'para birimi/yıl', example: 'Bütün birimler 50 TL olsaydı en iyi miktar 849 adet olurdu' },
 ];
 
@@ -90,6 +97,9 @@ export function HelpScreen() {
             </li>
             <li>
               <strong>Sonuçlar</strong> ekranında önerilen sipariş miktarını ve nedenini okuyun.
+            </li>
+            <li>
+              Tedarikçiyle görüşmeden önce <strong>Pazarlık asistanı</strong> ekranında hangi fiyat veya sınırla ne kadar kazanılacağını görün.
             </li>
             <li>
               İsterseniz <strong>Senaryolar</strong> ekranında farklı teklifleri kaydedip karşılaştırın, <strong>PDF</strong> veya <strong>Excel</strong> rapor alın.
@@ -249,6 +259,11 @@ export function HelpScreen() {
               <Tex math="h(Q)\,\bar I = i\,V(Q)/2" />, <em>en büyük stok (<Tex math="I_{enb}" />) üzerinden</em> seçilirse <Tex math="h(Q)\,I_{enb} = i\,V(Q)" /> olur. Bütün formüller,
               çözüm adımları, grafikler ve raporlar seçime göre hesaplanır.
             </li>
+            <li>
+              <strong>Teslim süresi (L)</strong> ve <strong>yıllık çalışma günü (G)</strong>: yeniden sipariş noktası <Tex math="R = D\,L/G" /> ve siparişler arası süre{' '}
+              <Tex math="T = G\,Q^*/D" /> için. Teslim süresi isteğe bağlıdır; boş bırakılırsa sipariş miktarı yine hesaplanır, yalnız R hesaplanmaz. G varsayılan olarak 365’tir; iş
+              günüyle çalışıyorsanız (ör. 250) değiştirin.
+            </li>
           </Steps>
           <Tip>
             Baştan başlamak için ekranın üstündeki <strong>Yeni analiz</strong> düğmesini kullanın. Yeni analiz, Ayarlar’daki varsayılan birim ve para birimiyle açılır; kayıtlı senaryolar
@@ -327,6 +342,11 @@ export function HelpScreen() {
               grafiğin üzerine gelince o noktadaki değerler görünür.
             </li>
             <li>
+              <strong>Stok seviyesi ve yeniden sipariş noktası</strong>: stokun zaman içinde nasıl değiştiği (testere dişi grafik), stok maliyetinin hesaplandığı düzey (Ī veya
+              I<sub>enb</sub>), siparişler arası süre ve teslim süresi girildiyse yeniden sipariş noktası ile sipariş verme anları. Yılda 24’ten fazla sipariş varsa grafik ilk 12
+              sipariş dönemini gösterir.
+            </li>
+            <li>
               <strong>Karar</strong>: önerinin nedeni sade bir dille, en yakın alternatif ve her kademe aralığındaki en iyi miktar.
             </li>
           </Steps>
@@ -352,7 +372,45 @@ export function HelpScreen() {
               (kg, ton, litre …) teorik miktar olduğu gibi kullanılır. Bütün adaylar aynı <Tex math="K(Q)" /> formülüyle karşılaştırılır; en düşüğü önerilir.
             </li>
             <li>Bir satıra tıklayınca o adayın bütün ara hesapları açılır.</li>
+            <li>
+              <strong>Yeniden sipariş noktası</strong>: <Tex math="d = D/G" />, <Tex math="T = G\,Q^*/D" /> ve <Tex math="R = D\,L/G" /> değerler yerine yazılarak hesaplanır. Teslim
+              süresi siparişler arası süreden uzunsa yoldaki sipariş sayısı <Tex math="m" /> ve eldeki stok <Tex math="R - m\,Q^*" /> da gösterilir.
+            </li>
           </Steps>
+        </>
+      ),
+    },
+    {
+      id: 'pazarlik',
+      title: 'Pazarlık asistanı',
+      icon: Handshake,
+      body: (
+        <>
+          <p>
+            Tedarikçiyle görüşmeye hazırlanırken kullanılır. Bütün hesaplar son hesaplanan analize göre yapılır; D, A₁, A₂, i ve stok yöntemi aynı kalır. Pazarlık ekranındaki
+            girişler analizi değiştirmez ve Hesapla gerektirmez.
+          </p>
+          <Steps>
+            <li>
+              <strong>Ya şöyle olursa?</strong>: kademe fiyatlarını veya sınırlarını tedarikçiyle konuştuğunuz değerlere değiştirin. Yeni en iyi sipariş miktarı, kademe ve yıllık maliyet
+              mevcut teklifle yan yana gösterilir. Beğendiğiniz teklifi <em>senaryo olarak kaydedip</em> Senaryolar ekranında karşılaştırabilirsiniz.
+            </li>
+            <li>
+              <strong>Hedef tasarruf</strong>: yıllık maliyetin yüzde veya tutar olarak ne kadar düşmesini istediğinizi yazın.
+            </li>
+            <li>
+              <strong>Hedef tasarruf için gereken fiyat</strong>: diğer kademeler aynı kalırken yalnız o kademenin fiyatı en fazla ne olmalı? Fiyat bir sonraki kademenin fiyatının
+              altına inemez; inse bile hedefe ulaşılamıyorsa elde edilebilecek en yüksek kazanç yazılır.
+            </li>
+            <li>
+              <strong>Kademeyi seçilir kılan fiyat</strong>: öneri dışındaki her kademe için, fiyat hangi değere inerse önerilen miktarın o kademeye geçeceği; önerinin kademesi için,
+              fiyat ne kadar artarsa önerinin değişeceği.
+            </li>
+            <li>
+              <strong>Kademe sınırı değişirse</strong>: bir sınır (ör. N₂) en fazla kaça inerse hedefe ulaşılır? Sınır inince sonraki kademenin indirimli fiyatı daha erken başlar.
+            </li>
+          </Steps>
+          <Tip>Pazarlık sonuçları PDF raporunun “Pazarlık analizi” bölümünde ve Excel raporunun “Pazarlık” sayfasında, ekrandaki hedef ve girişlerle yer alır.</Tip>
         </>
       ),
     },
@@ -416,8 +474,8 @@ export function HelpScreen() {
                   <td>
                     <strong>İçerik</strong>
                   </td>
-                  <td>Bütün ekranlar: özet, girdiler, formüller, grafikler, aday tablosu, kademe kademe hesap, karar, senaryolar</td>
-                  <td>Özet, Girdiler, Adaylar, Maliyet eğrisi verisi ve Senaryolar sayfaları</td>
+                  <td>Özet, girdiler, fiyat kademeleri, sonuçlar (maliyet dökümü ve grafikler), aday tablosu, yönetici odaklı karar (indirimsiz alımla karşılaştırma, nakit ve stok etkisi, stok seviyesi ve yeniden sipariş noktası, esneklik aralığı, talep değişirse), pazarlık analizi ve kayıtlı senaryolar</td>
+                  <td>Özet (yeniden sipariş noktası dahil), Girdiler, Adaylar, Maliyet eğrisi verisi, Pazarlık ve Senaryolar sayfaları</td>
                 </tr>
                 <tr>
                   <td>
@@ -494,6 +552,17 @@ export function HelpScreen() {
             <dd>
               h artık ayrı bir girdi değildir; depolama maliyeti <em>i</em> oranının içinde yer alır ve yıllık birim stok bulundurma maliyeti <Tex math="h(Q) = i\,V(Q)/Q" /> ile
               hesaplanır. Eski kayıtta h &gt; 0 girilmişse kaldırılmıştır; Analiz oluştur ekranında ve senaryo listesinde bunu bildiren bir not görünür.
+            </dd>
+          </div>
+          <div>
+            <dt>Yeniden sipariş noktası neden görünmüyor?</dt>
+            <dd>Teslim süresi (L) girilmemiştir. Analiz oluştur ekranındaki “Teslim süresi ve çalışma günleri” bölümünden girip yeniden hesaplayın.</dd>
+          </div>
+          <div>
+            <dt>Teslim süresi siparişler arası süreden uzunsa ne olur?</dt>
+            <dd>
+              Sipariş verildiği anda önceki siparişlerden biri veya birkaçı henüz yoldadır. Program R’yi stok pozisyonu (eldeki + yoldaki) olarak verir; ayrıca yoldaki sipariş sayısını{' '}
+              <Tex math="m = \lfloor R/Q^* \rfloor" /> ve siparişin verileceği eldeki stok düzeyini <Tex math="R - m\,Q^*" /> gösterir.
             </dd>
           </div>
           <div>

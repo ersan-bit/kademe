@@ -1,7 +1,6 @@
 import { fmt, fmtMoney, fmtNum, fmtPct, fmtPrice } from '../engine/format';
-import type { TierAnalysis } from '../engine/types';
-import { CANDIDATE_RULE, CandidateTable, SOURCE_LABEL } from '../screens/StepsScreen';
-import { type Analysis, analysisOf, useStore } from '../state/store';
+import { CandidateTable } from '../screens/StepsScreen';
+import { analysisOf, useStore } from '../state/store';
 import { CostCharts } from './Charts';
 import { useSettings } from '../state/settings';
 import {
@@ -21,13 +20,13 @@ import {
   tx,
   txMoney,
   txNum,
-  txPrice,
   txQ,
   txUnit,
   unitL,
 } from './common';
-import { ModelDerivation, texTierQ0 } from './ModelFormulas';
-import { Decision, NOT_VALID } from './Decision';
+import { ManagerReport } from './ManagerReport';
+import { NegoReport } from './NegoReport';
+import { Decision } from './Decision';
 import { Staircase } from './Staircase';
 import { Tex } from './Tex';
 
@@ -35,11 +34,11 @@ const dateFmt = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeStyle:
 const shortDate = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium' });
 
 /**
- * Bütün ekranların içeriğini tek belgede toplayan rapor. Yalnız yazdırmada ve
+ * Analizin özetini, girdilerini, sonuçlarını ve yönetici odaklı kararını tek belgede toplayan rapor. Yalnız yazdırmada ve
  * PDF'e kaydederken görünür; hangi ekrandan alınırsa alınsın aynıdır.
  */
 export function PrintReport() {
-  const { analysis, calcDraft, calcAt, stale, scenarios, scenarioId, scenarioName } = useStore();
+  const { analysis, calcDraft, calcAt, stale, scenarios, scenarioId, scenarioName, nego } = useStore();
 
   if (!analysis || !calcDraft) {
     return (
@@ -284,35 +283,20 @@ export function PrintReport() {
         <p className="pr-caption">Kesikli çizgiler fiyat kırılma noktalarını, sarı işaret önerilen miktarı gösterir.</p>
       </div>
 
-      {/* 5. Model */}
-      <h2 className="pr-h2">5. Model ve çözüm yöntemi</h2>
-      <div className="pr-text">
-        <p>
-          Talep yıl boyunca sabit hızla oluşur, her sipariş tek seferde teslim alınır ve stoksuz kalmaya izin verilmez. Her fiyat yalnız kendi kademesine düşen miktara
-          uygulanır.
-        </p>
-        <ModelDerivation params={params} />
-        <p>
-          {CANDIDATE_RULE} En düşük maliyetli miktar <Tex math="Q^*" /> seçilir.
-        </p>
-      </div>
-
-      {/* 6. Adaylar */}
-      <h2 className="pr-h2">6. Aday tablosu</h2>
+      {/* 5. Adaylar */}
+      <h2 className="pr-h2">5. Aday tablosu</h2>
       <CandidateTable analysis={analysis} />
 
-      {/* 7. Kademe kademe hesap */}
-      <h2 className="pr-h2">7. Kademe kademe hesap</h2>
-      {result.tiers.map((ta) => (
-        <TierWork key={ta.tier.j} analysis={analysis} ta={ta} />
-      ))}
-
-      {/* 8. Karar */}
-      <h2 className="pr-h2">8. Karar</h2>
+      {/* 6. Karar */}
+      <h2 className="pr-h2">6. Karar</h2>
       <Decision analysis={analysis} />
+      <ManagerReport analysis={analysis} />
 
-      {/* 9. Senaryolar */}
-      <h2 className="pr-h2">9. Kayıtlı senaryolar</h2>
+      {/* 7. Pazarlık */}
+      <NegoReport title="7. Pazarlık analizi" analysis={analysis} calcDraft={calcDraft} nego={nego} />
+
+      {/* 8. Senaryolar */}
+      <h2 className="pr-h2">8. Kayıtlı senaryolar</h2>
       <ScenarioSummary />
 
       <footer className="pr-foot">KADEME ile hazırlanmıştır. Bütün hesaplar bu bilgisayarda yapılmıştır.</footer>
@@ -386,84 +370,3 @@ function ReportHead() {
 }
 
 /** Bir kademenin teorik miktarı, aralık kontrolü ve (geçerliyse) adaylarının maliyet kalemleri */
-function TierWork({ analysis, ta }: { analysis: Analysis; ta: TierAnalysis }) {
-  const { params } = analysis;
-  const t = ta.tier;
-  const j = t.j;
-  const cur = curOf(params);
-  const q0 = tx(ta.Q0, 2, 2);
-  const rangeCheck = t.upper === null ? `${q0} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${q0} \\le ${txQ(params, t.upper)}`;
-  return (
-    <section className="pr-tier">
-      <h3>
-        {j}. kademe <Tex math={texRange(params, t)} />, <Tex math={`c_{${j}} = ${txPrice(t.price)}`} />
-      </h3>
-      <Tex block math={texTierQ0(params, ta)[0]} />
-      <Tex block math={texTierQ0(params, ta)[1]} />
-      {ta.inRange ? (
-        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{kendi aralığında, geçerli çözüm}`} />
-      ) : (
-        <Tex block math={`Q_{${j}}^{0} = ${q0} \\;\\Rightarrow\\; \\text{kendi aralığında değil}`} />
-      )}
-      {ta.inRange && params.integer && ta.floorQ !== null && ta.ceilQ !== null && (
-        <Tex block math={`\\lfloor Q_{${j}}^{0} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{0} \\rceil = ${txQ(params, ta.ceilQ)}`} />
-      )}
-      <p className="pr-text">
-        {ta.inRange
-          ? `Adaylar: ${ta.candidates.map((cd) => `${fmtQ(params, cd.Q)} (${cd.sources.map((s) => SOURCE_LABEL[s]).join(', ')})`).join('; ')}.`
-          : NOT_VALID}
-      </p>
-      {ta.candidates.length > 0 && (
-      <table className="table pr-table">
-        <thead>
-          <tr>
-            <th>Maliyet kalemi ({cur}/yıl)</th>
-            {ta.candidates.map((cd) => (
-              <th key={cd.Q} className="r">
-                <Tex math={`Q = ${txQ(params, cd.Q)}`} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              Siparişin tutarı <Tex math="V(Q)" />
-            </td>
-            {ta.candidates.map((cd) => (
-              <td key={cd.Q} className="r num">
-                {fmtMoney(cd.cost.V)}
-              </td>
-            ))}
-          </tr>
-          {costItems(params).map((it) => (
-            <tr key={it.key}>
-              <td>
-                {it.label} <Tex math={it.tex} />
-              </td>
-              {ta.candidates.map((cd) => (
-                <td key={cd.Q} className="r num">
-                  {fmtMoney(cd.cost[it.key] as number)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td>
-              Toplam <Tex math="K(Q)" />
-            </td>
-            {ta.candidates.map((cd) => (
-              <td key={cd.Q} className={`r num ${cd.isBest ? 'pr-best' : ''}`}>
-                {fmtMoney(cd.cost.total)}
-                {cd.isBest ? ' (önerilen)' : ''}
-              </td>
-            ))}
-          </tr>
-        </tfoot>
-      </table>
-      )}
-    </section>
-  );
-}

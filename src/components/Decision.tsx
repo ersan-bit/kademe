@@ -1,4 +1,5 @@
 import { allocation } from '../engine/engine';
+import { reorderPoint } from '../engine/reorder';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
 import type { Analysis } from '../state/store';
 import { basisText, cur as curOf, fmtQ, rangeText, stockName, unitL } from './common';
@@ -40,7 +41,8 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
   const runner = tierBests.filter((x) => x.tierJ !== best.tierJ).sort((a, b) => a.cost.total - b.cost.total)[0];
   const ref = comparison.reference.best;
   const purchaseShare = c.purchase / c.total;
-  const daysBetween = 365 / c.ordersPerYear;
+  const daysBetween = params.yearDays / c.ordersPerYear;
+  const rp = reorderPoint(params, best.Q);
 
   return (
     <div className={`decision ${compact ? 'compact' : ''}`}>
@@ -95,6 +97,14 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
                 Yılda {fmt(c.ordersPerYear, 2, 2)} kez, yaklaşık {fmt(daysBetween, 0, 0)} günde bir
               </dd>
             </div>
+            {rp && (
+              <div>
+                <dt>Yeniden sipariş noktası</dt>
+                <dd>
+                  {rp.inTransit > 0 ? `Eldeki stok ${fmtQ(params, rp.onHand)} ${unit} (yolda ${rp.inTransit} sipariş)` : `Stok ${fmtQ(params, rp.R)} ${unit} düzeyine inince`}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>{stockName(params)}</dt>
               <dd>

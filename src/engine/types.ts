@@ -92,6 +92,10 @@ export interface ModelInput {
   iPercent: number; // %/yıl
   stockBasis: StockBasis; // stok maliyetinin hesaplandığı stok düzeyi
   tiers: TierInput[];
+  /** Teslim süresi L (gün); girilmediyse null: yeniden sipariş noktası hesaplanmaz */
+  leadDays?: number | null;
+  /** Yıllık çalışma günü G (varsayılan 365); sipariş aralığı ve R bu gün sayısıyla hesaplanır */
+  yearDays?: number;
 }
 
 /** Hesapta kullanılan kademe bilgisi */
@@ -119,6 +123,8 @@ export interface Params {
   iPercent: number;
   stockBasis: StockBasis;
   tiers: Tier[];
+  leadDays: number | null; // L (gün) veya null
+  yearDays: number; // G (gün/yıl)
 }
 
 /** K(Q) maliyet dökümü */
