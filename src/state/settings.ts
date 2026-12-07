@@ -13,6 +13,8 @@ export interface Settings {
   language: Lang;
   /** Geçiş ve açılma animasyonlarını kapatır */
   reduceMotion: boolean;
+  /** Yan menüde "Hesap adımları" sekmesi gösterilsin mi? */
+  showSteps: boolean;
   /** Program açılışında yan menünün durumu */
   sidebarStart: SidebarStart;
   /** Yeni analiz varsayılanları */
@@ -29,6 +31,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   language: 'tr',
   reduceMotion: false,
+  showSteps: true,
   sidebarStart: 'son',
   defaultUnit: 'adet',
   defaultCustomUnitLabel: '',
@@ -51,6 +54,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   return {
     language: isLang(r.language) ? r.language : d.language,
     reduceMotion: typeof r.reduceMotion === 'boolean' ? r.reduceMotion : d.reduceMotion,
+    showSteps: typeof r.showSteps === 'boolean' ? r.showSteps : d.showSteps,
     sidebarStart: r.sidebarStart === 'acik' || r.sidebarStart === 'kapali' || r.sidebarStart === 'son' ? r.sidebarStart : d.sidebarStart,
     defaultUnit: r.defaultUnit === 'ozel' || unitDef(String(r.defaultUnit)) ? (r.defaultUnit as Unit) : d.defaultUnit,
     defaultCustomUnitLabel: str(r.defaultCustomUnitLabel, d.defaultCustomUnitLabel, 16),

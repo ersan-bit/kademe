@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Open',
   sidebarClosed: 'Closed',
   sidebarHint: 'You can open or close the menu at any time with the button at the top left or with Ctrl+B.',
+  showSteps: 'Show the “Calculation steps” tab',
+  showStepsHint: 'When off, the Calculation steps screen is hidden from the sidebar. Calculations and reports do not change.',
   reduceMotion: 'Reduce animations',
   reduceMotionHint: 'Transitions such as the sliding open of the sidebar are turned off; screen changes happen instantly.',
   defaultsTitle: 'Defaults for new analyses',

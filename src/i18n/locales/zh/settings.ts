@@ -15,6 +15,8 @@ export default {
   sidebarOpen: '展开',
   sidebarClosed: '收起',
   sidebarHint: '您可以随时通过左上角的按钮或 Ctrl+B 展开或收起侧边栏。',
+  showSteps: '显示“计算步骤”标签页',
+  showStepsHint: '关闭后，侧边栏中不显示计算步骤页面。计算和报告不受影响。',
   reduceMotion: '减少动画',
   reduceMotionHint: '侧边栏滑动展开等过渡效果将被关闭；页面切换立即完成。',
   defaultsTitle: '新建分析的默认值',

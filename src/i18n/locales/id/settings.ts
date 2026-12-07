@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Terbuka',
   sidebarClosed: 'Tertutup',
   sidebarHint: 'Anda dapat membuka dan menutup menu kapan saja dengan tombol di kiri atas atau dengan Ctrl+B.',
+  showSteps: 'Tampilkan tab “Langkah perhitungan”',
+  showStepsHint: 'Jika dimatikan, layar Langkah perhitungan tidak muncul di menu samping. Perhitungan dan laporan tidak berubah.',
   reduceMotion: 'Kurangi animasi',
   reduceMotionHint: 'Transisi seperti menu samping yang bergeser dinonaktifkan; perubahan layar terjadi seketika.',
   defaultsTitle: 'Nilai default analisis baru',

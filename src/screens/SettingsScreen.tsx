@@ -181,6 +181,13 @@ export function SettingsScreen() {
             </div>
           </div>
           <Toggle
+            id="showSteps"
+            checked={settings.showSteps}
+            onChange={(v) => updateSettings({ showSteps: v })}
+            label={t('settings.showSteps')}
+            hint={t('settings.showStepsHint')}
+          />
+          <Toggle
             id="reduceMotion"
             checked={settings.reduceMotion}
             onChange={(v) => updateSettings({ reduceMotion: v })}

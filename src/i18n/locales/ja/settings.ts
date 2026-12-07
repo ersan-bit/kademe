@@ -15,6 +15,8 @@ export default {
   sidebarOpen: '開く',
   sidebarClosed: '閉じる',
   sidebarHint: 'メニューは、左上のボタンまたは Ctrl+B でいつでも開閉できます。',
+  showSteps: '「計算ステップ」タブを表示',
+  showStepsHint: 'オフにすると、サイドメニューに計算ステップ画面が表示されません。計算とレポートは変わりません。',
   reduceMotion: 'アニメーションを減らす',
   reduceMotionHint: 'サイドメニューのスライド表示などの動きがオフになり、画面は即座に切り替わります。',
   defaultsTitle: '新規分析のデフォルト値',

@@ -10,7 +10,7 @@ Uygulama React, TypeScript ve Vite ile yazılmıştır. Grafikler Recharts ile, 
 
 **[KADEME'nin son sürümünü indirin](https://github.com/ersan-bit/kademe/releases/latest)**
 
-1. Sayfanın altındaki **Assets** bölümünde `KADEME-1.5.0-tasinabilir.exe` dosyasına tıklayıp indirin.
+1. Sayfanın altındaki **Assets** bölümünde `KADEME-1.5.1-tasinabilir.exe` dosyasına tıklayıp indirin.
 2. İnen dosyaya çift tıklayın.
 3. Mavi "Windows bilgisayarınızı korudu" uyarısı çıkarsa **Ek bilgi**, ardından **Yine de çalıştır** seçeneğine tıklayın.
 
@@ -34,8 +34,8 @@ npm run icon       # build/icon.png simgesini logodan yeniden üretir
 
 `release/` klasöründe iki dosya oluşur:
 
-- `KADEME-1.5.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
-- `KADEME-1.5.0-kurulum.exe`: Türkçe kurulum sihirbazıdır, masaüstü ve Başlat menüsü kısayolu oluşturur.
+- `KADEME-1.5.1-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
+- `KADEME-1.5.1-kurulum.exe`: Türkçe kurulum sihirbazıdır, masaüstü ve Başlat menüsü kısayolu oluşturur.
 
 Program internet bağlantısı istemez. Senaryolar ve ayarlar kullanıcının `%APPDATA%\KADEME` klasöründe saklanır. Sağ üstteki **PDF rapor** düğmesi (Ctrl+S) analiz raporunu PDF olarak, **Excel rapor** düğmesi (Ctrl+E) canlı formüllü çalışma kitabını `.xlsx` olarak kaydeder. Tema Ayarlar ekranından ya da Görünüm menüsünden seçilir. Kullanım kılavuzu F1 tuşuyla veya Yardım menüsünden açılır. Dosyalar imzasız olduğundan ilk açılışta Windows SmartScreen uyarı gösterebilir. Bu durumda "Ek bilgi → Yine de çalıştır" seçilir.
 

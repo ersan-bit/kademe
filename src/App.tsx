@@ -67,8 +67,11 @@ function screenTitle(id: ScreenId): string {
 
 export default function App() {
   const s = useStore();
-  useSettings(); // ayar değişince (ör. tutar ondalığı) bütün ekran yeniden çizilir
-  const { screen, go, notice, setNotice } = s;
+  const settings = useSettings(); // ayar değişince (ör. tutar ondalığı) bütün ekran yeniden çizilir
+  const { go, notice, setNotice } = s;
+  // "Hesap adımları" sekmesi Ayarlar'dan kapatılabilir; kapalıyken o ekrana gidilmişse Sonuçlar gösterilir.
+  const screen: ScreenId = s.screen === 'adimlar' && !settings.showSteps ? 'sonuclar' : s.screen;
+  const nav = settings.showSteps ? NAV : NAV.filter((n) => n.id !== 'adimlar');
   const [collapsed, setCollapsed] = useState(initialSidebarCollapsed);
 
   const toggleSidebar = useCallback(() => {
@@ -180,7 +183,7 @@ export default function App() {
           </button>
         </div>
         <nav className="nav" aria-label={t('app.navScreensAria')}>
-          <ol>{NAV.map(navButton)}</ol>
+          <ol>{nav.map(navButton)}</ol>
         </nav>
         <nav className="nav nav-bottom" aria-label={t('app.navBottomAria')}>
           <ul>{NAV_BOTTOM.map(navButton)}</ul>

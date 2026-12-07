@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Açık',
   sidebarClosed: 'Kapalı',
   sidebarHint: 'Menüyü istediğiniz an sol üstteki düğmeyle veya Ctrl+B ile açıp kapatabilirsiniz.',
+  showSteps: '“Hesap adımları” sekmesini göster',
+  showStepsHint: 'Kapalıyken yan menüde Hesap adımları ekranı görünmez. Hesaplar ve raporlar değişmez.',
   reduceMotion: 'Animasyonları azalt',
   reduceMotionHint: 'Yan menünün kayarak açılması gibi geçişler kapanır; ekran değişiklikleri anında olur.',
   defaultsTitle: 'Yeni analiz varsayılanları',

@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Ouvert',
   sidebarClosed: 'Fermé',
   sidebarHint: 'Vous pouvez ouvrir et fermer le menu à tout moment avec le bouton en haut à gauche ou avec Ctrl+B.',
+  showSteps: 'Afficher l’onglet « Étapes du calcul »',
+  showStepsHint: 'Désactivé, l’écran Étapes du calcul n’apparaît plus dans le menu latéral. Les calculs et les rapports ne changent pas.',
   reduceMotion: 'Réduire les animations',
   reduceMotionHint: 'Les transitions, comme le glissement du menu latéral, sont désactivées ; les changements d’écran sont instantanés.',
   defaultsTitle: 'Valeurs par défaut des nouvelles analyses',

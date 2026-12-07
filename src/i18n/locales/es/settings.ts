@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Abierto',
   sidebarClosed: 'Cerrado',
   sidebarHint: 'Puede abrir y cerrar el menú en cualquier momento con el botón de la esquina superior izquierda o con Ctrl+B.',
+  showSteps: 'Mostrar la pestaña «Pasos del cálculo»',
+  showStepsHint: 'Si está desactivado, la pantalla Pasos del cálculo no aparece en el menú lateral. Los cálculos y los informes no cambian.',
   reduceMotion: 'Reducir animaciones',
   reduceMotionHint: 'Se desactivan transiciones como el deslizamiento del menú lateral; los cambios de pantalla son instantáneos.',
   defaultsTitle: 'Valores predeterminados del nuevo análisis',

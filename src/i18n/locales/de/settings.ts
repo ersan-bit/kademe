@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Geöffnet',
   sidebarClosed: 'Geschlossen',
   sidebarHint: 'Sie können das Menü jederzeit über die Schaltfläche oben links oder mit Ctrl+B öffnen und schließen.',
+  showSteps: 'Registerkarte „Rechenschritte“ anzeigen',
+  showStepsHint: 'Ausgeschaltet wird die Ansicht Rechenschritte im Seitenmenü ausgeblendet. Berechnungen und Berichte ändern sich nicht.',
   reduceMotion: 'Animationen reduzieren',
   reduceMotionHint: 'Übergänge wie das Einblenden des Seitenmenüs entfallen; Ansichtswechsel erfolgen sofort.',
   defaultsTitle: 'Standardwerte für neue Analysen',

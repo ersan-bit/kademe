@@ -15,6 +15,8 @@ export default {
   sidebarOpen: 'Aberto',
   sidebarClosed: 'Fechado',
   sidebarHint: 'Você pode abrir e fechar o menu a qualquer momento pelo botão no canto superior esquerdo ou com Ctrl+B.',
+  showSteps: 'Mostrar a aba “Etapas do cálculo”',
+  showStepsHint: 'Desativado, a tela Etapas do cálculo não aparece no menu lateral. Os cálculos e os relatórios não mudam.',
   reduceMotion: 'Reduzir animações',
   reduceMotionHint: 'Transições como o deslizar do menu lateral são desativadas; as mudanças de tela ocorrem instantaneamente.',
   defaultsTitle: 'Valores padrão de nova análise',

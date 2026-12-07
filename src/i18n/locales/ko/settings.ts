@@ -15,6 +15,8 @@ export default {
   sidebarOpen: '열림',
   sidebarClosed: '닫힘',
   sidebarHint: '왼쪽 위 버튼 또는 Ctrl+B로 언제든지 메뉴를 열고 닫을 수 있습니다.',
+  showSteps: '“계산 단계” 탭 표시',
+  showStepsHint: '끄면 사이드 메뉴에 계산 단계 화면이 표시되지 않습니다. 계산과 보고서는 바뀌지 않습니다.',
   reduceMotion: '애니메이션 줄이기',
   reduceMotionHint: '사이드 메뉴가 미끄러지듯 열리는 등의 전환 효과가 꺼지고, 화면 전환이 즉시 이루어집니다.',
   defaultsTitle: '새 분석 기본값',
