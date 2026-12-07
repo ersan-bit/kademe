@@ -9,6 +9,7 @@ import {
   texRange,
   texStockLevel,
   texV,
+  texText,
   texVAt,
   tx,
   txMoney,
@@ -26,16 +27,23 @@ import { fmt, fmtMoney, fmtPrice } from '../engine/format';
 import type { Candidate, CandidateSource, Params, TierAnalysis } from '../engine/types';
 import { type Analysis, useStore } from '../state/store';
 import { EmptyState, StaleBanner } from './ResultsScreen';
+import { rich, t } from '../i18n';
 
+/** Aday miktarın kaynağı (metinler okunduğu anda etkin dilde) */
 export const SOURCE_LABEL: Record<CandidateSource, string> = {
-  asagi: 'aşağı yuvarlandı',
-  yukari: 'yukarı yuvarlandı',
-  teorik: 'teorik miktarın kendisi',
+  get asagi() {
+    return t('steps.srcDown');
+  },
+  get yukari() {
+    return t('steps.srcUp');
+  },
+  get teorik() {
+    return t('steps.srcTheoretical');
+  },
 };
 
-/** Aday tablosunun açıklaması (ekran ve PDF raporu) */
-export const CANDIDATE_RULE =
-  'Her kademenin teorik miktarı Qⱼ⁰ kendi aralığına düşüyorsa geçerli çözümdür; sayılabilir birimlerde aşağı ve yukarı tam sayıya yuvarlanır, ondalıklı birimlerde olduğu gibi kullanılır. Aralığına düşmeyen kademeler elenir; indirim sınırları ayrıca aday yapılmaz. Geçerli adaylar aynı K(Q) ile karşılaştırılır.';
+/** Aday tablosunun açıklaması */
+export const candidateRule = () => t('steps.candidateRule');
 
 /** Yeniden sipariş noktasının adım adım hesabı */
 function ReorderSteps({ params, Q }: { params: Params; Q: number }) {
@@ -46,9 +54,9 @@ function ReorderSteps({ params, Q }: { params: Params; Q: number }) {
       <div className="formula-list">
         <Tex
           block
-          math={`T = \\dfrac{G\\,Q^*}{D} = \\dfrac{${txNum(params.yearDays)} \\times ${txQ(params, Q)}}{${txNum(params.D)}} = ${tx(T, 0, 1)}${txUnit('gün')}`}
+          math={`T = \\dfrac{G\\,Q^*}{D} = \\dfrac{${txNum(params.yearDays)} \\times ${txQ(params, Q)}}{${txNum(params.D)}} = ${tx(T, 0, 1)}${txUnit(t('steps.days'))}`}
         />
-        <p className="muted">Teslim süresi (L) girilmediği için yeniden sipariş noktası hesaplanmadı. Analiz oluştur ekranında girebilirsiniz.</p>
+        <p className="muted">{t('steps.noLeadTime')}</p>
       </div>
     );
   }
@@ -57,7 +65,7 @@ function ReorderSteps({ params, Q }: { params: Params; Q: number }) {
       {reorderTex(params, Q, rp).map((m) => (
         <Tex key={m} block math={m} />
       ))}
-      {rp.rounded && <p className="muted">Sayılabilir birimde R yukarı yuvarlanır: stoksuz kalmaya izin verilmediğinden sipariş, teslim süresindeki talebi karşılayacak düzeyde verilir.</p>}
+      {rp.rounded && <p className="muted">{t('steps.reorderRounded')}</p>}
       <p>{reorderSentence(params, rp)}</p>
     </div>
   );
@@ -75,38 +83,38 @@ export function StepsScreen() {
       <StaleBanner />
 
       <Section
-        title="1. Girdilerin hesaba hazırlanması"
-        description={`Yüzde ondalığa çevrilir ve iki sipariş maliyeti toplanır. Stok bulundurma maliyeti ${basisText(params)} hesaplanır.`}
+        title={t('steps.step1Title')}
+        description={t('steps.step1Desc', { basis: basisText(params) })}
       >
         <div className="formula-list">
-          <Tex block math={`i = \\frac{${txNum(params.iPercent)}}{100} = ${txNum(params.i, 6)}${txUnit('/yıl')}`} />
-          <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(`${cur}/sipariş`)}`} />
-          <Tex block math={`N_0 = 0, \\qquad V(N_0) = 0, \\qquad N_{\\text{son}} = \\infty`} />
-          <Tex block math={`${texStockLevel(params)}, \\qquad h(Q) = \\frac{i\\,V(Q)}{Q}${txUnit(`${cur}/${unit}/yıl`)}`} />
+          <Tex block math={`i = \\frac{${txNum(params.iPercent)}}{100} = ${txNum(params.i, 6)}${txUnit(t('steps.perYear'))}`} />
+          <Tex block math={`A = A_1 + A_2 = ${txNum(params.A1)} + ${txNum(params.A2)} = ${txNum(params.A)}${txUnit(t('steps.curPerOrder', { cur }))}`} />
+          <Tex block math={`N_0 = 0, \\qquad V(N_0) = 0, \\qquad N_{\\text{${texText(t('steps.lastSub'))}}} = \\infty`} />
+          <Tex block math={`${texStockLevel(params)}, \\qquad h(Q) = \\frac{i\\,V(Q)}{Q}${txUnit(t('steps.hUnit', { cur, unit }))}`} />
         </div>
       </Section>
 
-      <Section title="2. Maliyet fonksiyonu ve teorik sipariş miktarı">
+      <Section title={t('steps.step2Title')}>
         <div className="derivation">
           <ModelDerivation params={params} />
         </div>
       </Section>
 
       <Section
-        title="3. Aday tablosu"
-        description={`${CANDIDATE_RULE} Ayrıntı için satıra tıklayın.`}
+        title={t('steps.step3Title')}
+        description={t('steps.step3Desc', { rule: candidateRule() })}
       >
         <CandidateTable analysis={analysis} interactive />
       </Section>
 
       <Section
-        title="4. Yeniden sipariş noktası"
-        description="Talep yıl boyunca sabit hızla oluşur: günlük talep d = D/G. Sipariş, teslim süresi (L) boyunca oluşacak talep kadar stok kaldığında verilir."
+        title={t('steps.step4Title')}
+        description={t('steps.step4Desc')}
       >
         <ReorderSteps params={params} Q={analysis.result.best.Q} />
       </Section>
 
-      <Section title="5. Sonuç">
+      <Section title={t('steps.step5Title')}>
         <Decision analysis={analysis} compact />
       </Section>
     </div>
@@ -124,8 +132,8 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
       <table className="table cand-table">
         <thead>
           <tr>
-            <th className="c">Kademe</th>
-            <th>Aralık</th>
+            <th className="c">{t('steps.colTier')}</th>
+            <th>{t('steps.colRange')}</th>
             <th className="r">
               <Tex math="c_j" />
             </th>
@@ -138,14 +146,12 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
             <th className="r">
               <Tex math="Q_j^{0}" />
             </th>
-            <th>Aralıkta mı?</th>
-            <th className="r">Aday miktar</th>
-            <th className="r">
-              <Tex math="K(Q)" /> ({cur}/yıl)
-            </th>
+            <th>{t('steps.colInRange')}</th>
+            <th className="r">{t('steps.colCandidate')}</th>
+            <th className="r">{rich('steps.colCost', { sym: <Tex math="K(Q)" />, cur })}</th>
             {interactive && (
               <th className="c no-print">
-                <span className="sr-only">Ayrıntı</span>
+                <span className="sr-only">{t('steps.colDetail')}</span>
               </th>
             )}
           </tr>
@@ -165,7 +171,7 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
                 </td>
                 <td className="r num">{fmt(ta.Q0, 2, 2)}</td>
                 <td>
-                  <span className="status status-out">Aralık dışında</span>
+                  <span className="status status-out">{t('steps.outOfRange')}</span>
                 </td>
                 <td colSpan={interactive ? 3 : 2} className="r muted">
                   {NOT_VALID}
@@ -207,11 +213,11 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
                         </td>
                         <td className="r num">{fmt(ta.Q0, 2, 2)}</td>
                         <td>
-                          <span className={`status ${ta.inRange ? 'status-in' : 'status-out'}`}>{ta.inRange ? 'Aralıkta' : 'Aralık dışında'}</span>
+                          <span className={`status ${ta.inRange ? 'status-in' : 'status-out'}`}>{ta.inRange ? t('steps.inRange') : t('steps.outOfRange')}</span>
                         </td>
                       </>
                     ) : (
-                      <td colSpan={7} className="cont-cell" aria-label={`${ta.tier.j}. kademenin diğer adayı`} />
+                      <td colSpan={7} className="cont-cell" aria-label={t('steps.otherCandidate', { j: ta.tier.j })} />
                     )}
                     <td className="r num">
                       <strong>{fmtQ(params, c.Q)}</strong>
@@ -219,7 +225,7 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
                     </td>
                     <td className="r num">
                       {fmtMoney(c.cost.total)}
-                      {c.isBest && <div className="best-tag">Önerilen</div>}
+                      {c.isBest && <div className="best-tag">{t('steps.recommended')}</div>}
                     </td>
                     {interactive && (
                       <td className="c no-print">
@@ -250,35 +256,32 @@ export function CandidateTable({ analysis, interactive = false }: { analysis: An
 }
 
 function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnalysis; c: Candidate; cur: string }) {
-  const t = ta.tier;
-  const j = t.j;
+  const tier = ta.tier;
+  const j = tier.j;
   const q0 = tx(ta.Q0, 2, 2);
-  const rangeCheck = t.upper === null ? `${q0} > ${txQ(params, t.lower)}` : `${txQ(params, t.lower)} < ${q0} \\le ${txQ(params, t.upper)}`;
+  const rangeCheck =
+    tier.upper === null ? `${q0} > ${txQ(params, tier.lower)}` : `${txQ(params, tier.lower)} < ${q0} \\le ${txQ(params, tier.upper)}`;
   const [diff, q0Tex] = texTierQ0(params, ta);
   return (
     <div className="detail">
       <div className="detail-col">
-        <h4>Teorik miktar</h4>
+        <h4>{t('steps.theoreticalQty')}</h4>
         <Tex block math={diff} />
         <Tex block math={q0Tex} />
-        <h4>Aralık kontrolü{params.integer ? ' ve yuvarlama' : ''}</h4>
-        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{kendi aralığında, geçerli çözüm}`} />
+        <h4>{params.integer ? t('steps.rangeCheckRounding') : t('steps.rangeCheck')}</h4>
+        <Tex block math={`${rangeCheck} \\;\\Rightarrow\\; \\text{${texText(t('steps.inRangeValid'))}}`} />
         {params.integer && ta.floorQ !== null && ta.ceilQ !== null && (
           <Tex block math={`\\lfloor Q_{${j}}^{0} \\rfloor = ${txQ(params, ta.floorQ)}, \\qquad \\lceil Q_{${j}}^{0} \\rceil = ${txQ(params, ta.ceilQ)}`} />
         )}
         <p className="detail-note">
-          {params.integer
-            ? 'Birim sayılabilir olduğundan teorik miktarın aşağı ve yukarı tam sayıları aday; ikisi aynı K(Q) ile karşılaştırılır.'
-            : 'Birim ondalıklı olabildiğinden teorik miktar olduğu gibi aday.'}{' '}
-          Bu satırdaki miktar: {c.sources.map((s) => SOURCE_LABEL[s]).join(', ')}.
+          {params.integer ? t('steps.integerNote') : t('steps.continuousNote')}{' '}
+          {t('steps.rowSources', { sources: c.sources.map((s) => SOURCE_LABEL[s]).join(', ') })}
         </p>
       </div>
       <div className="detail-col">
-        <h4>
-          <Tex math={`Q = ${txQ(params, c.Q)}`} /> için maliyet kalemleri
-        </h4>
-        <Tex block math={`V(Q) = ${texVAt(params, t, c.Q)} = ${txMoney(c.cost.V)}${txUnit(cur)}`} />
-        <Tex block math={`h(Q) = \\frac{i\\,V(Q)}{Q} = \\frac{${txNum(params.i, 6)} \\times ${txMoney(c.cost.V)}}{${txQ(params, c.Q)}} = ${tx(c.cost.hQ, 2, 4)}${txUnit(`${cur}/${params.unitLabel}/yıl`)}`} />
+        <h4>{rich('steps.costItemsFor', { q: <Tex math={`Q = ${txQ(params, c.Q)}`} /> })}</h4>
+        <Tex block math={`V(Q) = ${texVAt(params, tier, c.Q)} = ${txMoney(c.cost.V)}${txUnit(cur)}`} />
+        <Tex block math={`h(Q) = \\frac{i\\,V(Q)}{Q} = \\frac{${txNum(params.i, 6)} \\times ${txMoney(c.cost.V)}}{${txQ(params, c.Q)}} = ${tx(c.cost.hQ, 2, 4)}${txUnit(t('steps.hUnit', { cur, unit: params.unitLabel }))}`} />
         <table className="table mini">
           <tbody>
             {costItems(params).map((it) => (
@@ -288,7 +291,7 @@ function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnaly
                   <Tex math={`${it.tex} = ${texCostSubst(params, c.cost, it.key)}`} />
                 </td>
                 <td className="r num">
-                  {fmtMoney(c.cost[it.key] as number)} {cur}/yıl
+                  {fmtMoney(c.cost[it.key] as number)} {t('steps.curPerYear', { cur })}
                 </td>
               </tr>
             ))}
@@ -296,7 +299,7 @@ function CandidateDetail({ params, ta, c, cur }: { params: Params; ta: TierAnaly
           <tfoot>
             <tr>
               <td colSpan={2}>
-                Toplam <Tex math="K(Q)" /> ({cur}/yıl)
+                {rich('steps.totalK', { k: <Tex math="K(Q)" />, cur })}
               </td>
               <td className="r num strong">{fmtMoney(c.cost.total)}</td>
             </tr>

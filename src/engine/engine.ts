@@ -30,6 +30,8 @@ import {
   type Tier,
   type TierAnalysis,
 } from './types';
+import { t } from '../i18n';
+
 const EPS = 1e-9;
 
 /** Kayan nokta gürültüsünü temizler. */
@@ -200,7 +202,7 @@ export function optimize(params: Params): OptimizationResult {
 
   // A = A₁ + A₂ > 0 ve icⱼ > 0 iken K(Q) iki uçta sonsuza gider ve kırılma noktaları
   // yerel en küçük olamaz; bu yüzden en az bir Qⱼ⁰ kendi aralığındadır.
-  if (candidates.length === 0) throw new Error('Kendi aralığına düşen bir Qⱼ⁰ bulunamadı.');
+  if (candidates.length === 0) throw new Error(t('engine.noRealizableQ0'));
 
   // En düşük (yuvarlanmamış) K(Q); tam eşitlikte küçük Q (liste artan sıralı).
   let best = candidates[0];

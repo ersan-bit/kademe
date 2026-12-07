@@ -1,0 +1,28 @@
+// reorderView — Japanese
+export default {
+  texUnitPerDay: '{unit}/日',
+  texDays: '日',
+  sentenceSimple: '手持ち在庫が {qty} {unit} まで減ったときに新たに発注します。ロットは {lead} 日後、在庫が尽きた時点で到着します。',
+  sentenceInTransit:
+    'リードタイム（{lead} 日）が発注間隔（{cycle} 日）より長いため、発注した時点で {n} 回分の発注が輸送中です。在庫ポジション（手持ち + 輸送中）が {qty} {unit}、つまり手持ち在庫が {onHand} {unit} まで減ったときに新たに発注します。',
+  cycleTime: '発注間隔',
+  days: '{n} 日',
+  yearDays: '年間稼働日数',
+  daysPerYear: '{n} 日/年',
+  leadTime: 'リードタイム',
+  reorderPoint: '発注点',
+  stockPosition: '{qty} {unit}（在庫ポジション）',
+  inTransit: '発注時の輸送中の発注数',
+  onHandAtOrder: '発注時の手持ち在庫',
+  noLeadTime: 'リードタイム未入力',
+  chartTitle: '在庫水準',
+  captionFullYear: '1 年間（G = {days} 日）、{cycles} 発注サイクル',
+  captionPartial: '年間発注回数は {orders} 回のため、最初の {cycles} 発注サイクルを表示します',
+  captionBasisEnb: '在庫保管コストは最大在庫（I_enb = Q*）基準で計算されます',
+  captionBasisAvg: '在庫保管コストは平均在庫（Ī = Q*/2）基準で計算されます',
+  captionDots: '点は発注のタイミングです',
+  captionSep: '；',
+  axisTime: '時間、日',
+  axisStock: '在庫、{unit}',
+  noLeadTimeNote: '「分析を作成」画面でリードタイム（L）を入力すると、発注点が計算され、発注のタイミングがグラフに表示されます。',
+};

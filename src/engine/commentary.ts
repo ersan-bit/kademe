@@ -1,8 +1,10 @@
 // İki senaryonun karşılaştırması için yönetici yorumu. Kurallıdır (internet veya yapay
 // zekâ kullanmaz): aynı girdiler her zaman aynı yorumu verir. Bütün sayılar hesap
 // motorunun sonuçlarından gelir; eşik veya tahmin kullanılmaz.
+// Metinler etkin dildedir (src/i18n/locales/<dil>/commentary.ts); her cümle tek bir şablondur.
 import { purchaseValue, stockFactor } from './engine';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from './format';
+import { getLocale, t } from '../i18n';
 import type { CostBreakdown, OptimizationResult, Params, ReferenceComparison } from './types';
 import { CURRENCY_LABEL } from './types';
 
@@ -38,18 +40,31 @@ function signed(n: number, f: (x: number) => string) {
   return `${n > 0 ? '+' : n < 0 ? '−' : ''}${f(Math.abs(n))}`;
 }
 
-const COMPONENTS: { key: keyof CostBreakdown | 'orderingAll'; label: string }[] = [
-  { key: 'purchase', label: 'satın alma bedeli' },
-  { key: 'orderingAll', label: 'sipariş maliyetleri (A₁ + A₂)' },
-  { key: 'holding', label: 'stok bulundurma maliyeti' },
+type ComponentKey = keyof CostBreakdown | 'orderingAll';
+
+/** Maliyet kalemleri; ad etkin dilde okunur */
+const COMPONENTS: { key: ComponentKey; readonly label: string }[] = [
+  {
+    key: 'purchase',
+    get label() {
+      return t('commentary.compPurchase');
+    },
+  },
+  {
+    key: 'orderingAll',
+    get label() {
+      return t('commentary.compOrdering');
+    },
+  },
+  {
+    key: 'holding',
+    get label() {
+      return t('commentary.compHolding');
+    },
+  },
 ];
 
-/** Stok bulundurma maliyetinin hesaplandığı stok değerinin adı: iV(Q)/2 → V/2, iV(Q) → V */
-function stockValueName(p: Params): string {
-  return p.stockBasis === 'enb' ? 'En büyük stok değeri V(Q*)' : 'Ortalama stok değeri V(Q*)/2';
-}
-
-function comp(c: CostBreakdown, key: (typeof COMPONENTS)[number]['key']): number {
+function comp(c: CostBreakdown, key: ComponentKey): number {
   return key === 'orderingAll' ? c.ordering + c.extraLot : (c[key] as number);
 }
 
@@ -57,22 +72,35 @@ function sameOffer(a: Params, b: Params): boolean {
   return a.tiers.length === b.tiers.length && a.tiers.every((t, k) => t.upper === b.tiers[k].upper && Math.abs(t.price - b.tiers[k].price) < 1e-12);
 }
 
-/** Hangi girdilerin farklı olduğunu Türkçe adlarıyla listeler. */
-function inputDiffs(a: Params, b: Params): string[] {
-  const out: string[] = [];
+type InputDiff = 'D' | 'A1' | 'A2' | 'i' | 'offer';
+const DIFF_KEY: Record<InputDiff, string> = {
+  D: 'commentary.diffD',
+  A1: 'commentary.diffA1',
+  A2: 'commentary.diffA2',
+  i: 'commentary.diffI',
+  offer: 'commentary.diffOffer',
+};
+
+/** Hangi girdilerin farklı olduğunu listeler. */
+function inputDiffs(a: Params, b: Params): InputDiff[] {
+  const out: InputDiff[] = [];
   const near = (x: number, y: number) => Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y));
-  if (!near(a.D, b.D)) out.push('yıllık gereksinim (D)');
-  if (!near(a.A1, b.A1)) out.push('sipariş verme maliyeti (A₁)');
-  if (!near(a.A2, b.A2)) out.push('ilave parti maliyeti (A₂)');
-  if (!near(a.i, b.i)) out.push('yıllık stok bulundurma maliyeti oranı (i)');
-  if (!sameOffer(a, b)) out.push('fiyat teklifi (kademe sınırları veya fiyatlar)');
+  if (!near(a.D, b.D)) out.push('D');
+  if (!near(a.A1, b.A1)) out.push('A1');
+  if (!near(a.A2, b.A2)) out.push('A2');
+  if (!near(a.i, b.i)) out.push('i');
+  if (!sameOffer(a, b)) out.push('offer');
   return out;
 }
 
+/** Etkin dilde "a, b ve c" biçiminde liste */
 function listWords(items: string[]): string {
   if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(', ')} ve ${items[items.length - 1]}`;
+  return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(items);
 }
+
+/** Tam cümleleri art arda birleştirir (boş olanlar atlanır). */
+const sentences = (...parts: string[]) => parts.filter(Boolean).join(' ');
 
 export function buildCommentary(A: Side, B: Side): Commentary {
   const cur = CURRENCY_LABEL[A.params.currency];
@@ -93,11 +121,10 @@ export function buildCommentary(A: Side, B: Side): Commentary {
   const lTag = winB ? 'A' : 'B';
   const cw = W.result.best.cost;
   const cl = L.result.best.cost;
-  const label = (tag: string, s: Side) => `${tag} (“${s.name}”)`;
+  const label = (tag: string, s: Side) => t('commentary.sideLabel', { tag, name: s.name });
 
   const diffs = inputDiffs(A.params, B.params);
-  const onlyOffer = diffs.length === 1 && diffs[0].startsWith('fiyat teklifi');
-  const noun = onlyOffer ? 'teklif' : 'senaryo';
+  const onlyOffer = diffs.length === 1 && diffs[0] === 'offer';
 
   const reasons: string[] = [];
   const operations: string[] = [];
@@ -105,48 +132,82 @@ export function buildCommentary(A: Side, B: Side): Commentary {
 
   // Girdi farkları
   if (diffs.length === 0) {
-    reasons.push('İki senaryonun bütün girdileri aynı; sonuçlar da aynıdır.');
+    reasons.push(t('commentary.reasonSameInputs'));
   } else if (onlyOffer) {
-    reasons.push('İki senaryo yalnız fiyat teklifinde farklı. Talep ve maliyet girdileri aynı olduğundan aradaki bütün fark teklifin kademe yapısından kaynaklanıyor.');
+    reasons.push(t('commentary.reasonOnlyOffer'));
   } else {
-    reasons.push(`Senaryolar şu girdilerde farklı: ${listWords(diffs)}. Aşağıdaki fark bu girdilerin birlikte etkisidir.`);
+    reasons.push(t('commentary.reasonInputDiffs', { list: listWords(diffs.map((d) => t(DIFF_KEY[d]))) }));
   }
 
   let headline: string;
   let summary: string;
   if (tie) {
-    headline = `İki ${noun} yıllık maliyet açısından eşdeğer`;
+    headline = t(onlyOffer ? 'commentary.headlineTieOffer' : 'commentary.headlineTieScenario');
     summary = sameD
-      ? `Yıllık toplam maliyet iki tarafta da ${fmtMoney(ca.total)} ${cur}. Seçim maliyet dışındaki koşullara (depo, nakit, tedarikçi) göre yapılmalı.`
-      : `Birim talep başına yıllık maliyet iki tarafta da ${fmt(metricA, 4, 4)} ${cur}/${unit}. Seçim maliyet dışındaki koşullara göre yapılmalı.`;
+      ? t('commentary.summaryTieTotal', { total: fmtMoney(ca.total), cur })
+      : t('commentary.summaryTiePerUnit', { value: fmt(metricA, 4, 4), cur, unit });
   } else {
     const gap = sameD ? cl.total - cw.total : (cl.total / L.params.D - cw.total / W.params.D);
     const gapPct = sameD ? gap / cl.total : gap / (cl.total / L.params.D);
-    headline = `${label(wTag, W)} tercih edilmeli`;
+    headline = t('commentary.headlineWinner', { side: label(wTag, W) });
     summary = sameD
-      ? `Yıllık toplam maliyet ${wTag} seçeneğinde ${fmtMoney(cw.total)} ${cur}, ${lTag} seçeneğinde ${fmtMoney(cl.total)} ${cur}. ${wTag}, yılda ${fmtMoney(gap)} ${cur} (${fmtPct(gapPct, 1)}) daha ucuz.`
-      : `Talepler farklı olduğundan toplam maliyetler doğrudan karşılaştırılamaz; birim talep başına yıllık maliyet (K/D) kullanıldı. Bu ölçüt ${wTag} seçeneğinde ${fmt(cw.total / W.params.D, 4, 4)} ${cur}/${unit}, ${lTag} seçeneğinde ${fmt(cl.total / L.params.D, 4, 4)} ${cur}/${unit}; ${wTag} ${fmtPct(gapPct, 1)} daha ucuz.`;
+      ? t('commentary.summaryTotal', {
+          w: wTag,
+          l: lTag,
+          wTotal: fmtMoney(cw.total),
+          lTotal: fmtMoney(cl.total),
+          gap: fmtMoney(gap),
+          gapPct: fmtPct(gapPct, 1),
+          cur,
+        })
+      : t('commentary.summaryPerUnit', {
+          w: wTag,
+          l: lTag,
+          wValue: fmt(cw.total / W.params.D, 4, 4),
+          lValue: fmt(cl.total / L.params.D, 4, 4),
+          gapPct: fmtPct(gapPct, 1),
+          cur,
+          unit,
+        });
 
     // Maliyet kalemlerine ayrıştırma (yalnız talepler aynıysa toplamlar anlamlıdır)
     if (sameD) {
-      const parts = COMPONENTS.map((c) => ({ ...c, d: comp(cl, c.key) - comp(cw, c.key) })).filter((x) => Math.abs(x.d) >= EPS_MONEY);
+      const parts = COMPONENTS.map((c) => ({ key: c.key, label: c.label, d: comp(cl, c.key) - comp(cw, c.key) })).filter(
+        (x) => Math.abs(x.d) >= EPS_MONEY,
+      );
       const helps = parts.filter((x) => x.d > 0).sort((x, y) => y.d - x.d);
       const hurts = parts.filter((x) => x.d < 0).sort((x, y) => x.d - y.d);
       if (helps.length) {
         const top = helps[0];
         let why = '';
         if (top.key === 'purchase')
-          why = ` Siparişin ortalama birim maliyeti ${fmt(cl.avgUnitCost, 2, 4)} → ${fmt(cw.avgUnitCost, 2, 4)} ${cur}/${unit}.`;
-        else if (top.key === 'orderingAll') why = ` Yıllık sipariş sayısı ${fmt(cl.ordersPerYear, 2, 2)} → ${fmt(cw.ordersPerYear, 2, 2)}.`;
-        else if (top.key === 'holding') why = ` ${stockValueName(W.params)} ${fmtMoney(stockFactor(L.params.stockBasis) * cl.V)} → ${fmtMoney(stockFactor(W.params.stockBasis) * cw.V)} ${cur}.`;
+          why = t('commentary.whyPurchase', { from: fmt(cl.avgUnitCost, 2, 4), to: fmt(cw.avgUnitCost, 2, 4), cur, unit });
+        else if (top.key === 'orderingAll') why = t('commentary.whyOrdering', { from: fmt(cl.ordersPerYear, 2, 2), to: fmt(cw.ordersPerYear, 2, 2) });
+        else if (top.key === 'holding')
+          why = t(W.params.stockBasis === 'enb' ? 'commentary.whyHoldingMax' : 'commentary.whyHoldingAvg', {
+            from: fmtMoney(stockFactor(L.params.stockBasis) * cl.V),
+            to: fmtMoney(stockFactor(W.params.stockBasis) * cw.V),
+            cur,
+          });
         reasons.push(
-          `Avantajın en büyük kaynağı ${top.label}: ${label(wTag, W)} bu kalemde yılda ${fmtMoney(top.d)} ${cur} daha az ödüyor.${why}` +
-            (helps.length > 1 ? ` Ayrıca ${listWords(helps.slice(1).map((h) => `${h.label} (${fmtMoney(h.d)} ${cur})`))} da ${wTag} lehine.` : ''),
+          sentences(
+            t('commentary.advantageMain', { component: top.label, side: label(wTag, W), amount: fmtMoney(top.d), cur }),
+            why,
+            helps.length > 1
+              ? t('commentary.advantageAlso', {
+                  list: listWords(helps.slice(1).map((h) => t('commentary.advantageItem', { component: h.label, amount: fmtMoney(h.d), cur }))),
+                  w: wTag,
+                })
+              : '',
+          ),
         );
       }
       if (hurts.length) {
         reasons.push(
-          `Buna karşılık ${listWords(hurts.map((h) => `${h.label} ${fmtMoney(-h.d)} ${cur}`))} ${wTag} tarafında daha yüksek; bu artışlar avantajın bir kısmını götürse de toplamda ${wTag} yine daha ucuz.`,
+          t('commentary.disadvantages', {
+            list: listWords(hurts.map((h) => t('commentary.disadvantageItem', { component: h.label, amount: fmtMoney(-h.d), cur }))),
+            w: wTag,
+          }),
         );
       }
     }
@@ -160,7 +221,15 @@ export function buildCommentary(A: Side, B: Side): Commentary {
     if (Math.abs(vA - vB) >= EPS_MONEY) {
       const cheaper = vB < vA ? 'B' : 'A';
       reasons.push(
-        `Yalnız fiyat tekliflerine bakıldığında: aynı ${q(W.params, Qref)} ${unit} siparişi A teklifiyle ${fmtMoney(vA)} ${cur}, B teklifiyle ${fmtMoney(vB)} ${cur} tutar; bu miktarda ${cheaper} teklifi sipariş başına ${fmtMoney(Math.abs(vA - vB))} ${cur} daha ucuz.`,
+        t('commentary.priceOnly', {
+          qty: q(W.params, Qref),
+          unit,
+          valueA: fmtMoney(vA),
+          valueB: fmtMoney(vB),
+          cheaper,
+          diff: fmtMoney(Math.abs(vA - vB)),
+          cur,
+        }),
       );
     }
     const c1a = A.params.tiers[0].price;
@@ -169,7 +238,7 @@ export function buildCommentary(A: Side, B: Side): Commentary {
     const cLb = B.params.tiers[B.params.tiers.length - 1].price;
     if (Math.abs(c1a - c1b) > 1e-12 || Math.abs(cLa - cLb) > 1e-12) {
       reasons.push(
-        `Fiyat aralığı: A teklifinde ilk kademe ${fmtPrice(c1a)}, son kademe ${fmtPrice(cLa)} ${cur}/${unit}; B teklifinde ilk kademe ${fmtPrice(c1b)}, son kademe ${fmtPrice(cLb)} ${cur}/${unit}.`,
+        t('commentary.priceRange', { firstA: fmtPrice(c1a), lastA: fmtPrice(cLa), firstB: fmtPrice(c1b), lastB: fmtPrice(cLb), cur, unit }),
       );
     }
   }
@@ -184,45 +253,74 @@ export function buildCommentary(A: Side, B: Side): Commentary {
   const dQ = X.result.best.Q - Y.result.best.Q;
   if (Math.abs(dQ) > 1e-9) {
     operations.push(
-      `${xT} ile her siparişte ${q(X.params, X.result.best.Q)} ${unit} alınır (${yT}: ${q(Y.params, Y.result.best.Q)} ${unit}, ${signed(dQ, (n) => q(X.params, n))} ${unit}). En yüksek stok seviyesi sipariş miktarı kadar olduğundan depoda ${dQ > 0 ? 'daha fazla' : 'daha az'} yer gerekir.`,
+      t(dQ > 0 ? 'commentary.opsQtyMore' : 'commentary.opsQtyLess', {
+        x: xT,
+        y: yT,
+        qx: q(X.params, X.result.best.Q),
+        qy: q(Y.params, Y.result.best.Q),
+        dq: signed(dQ, (n) => q(X.params, n)),
+        unit,
+      }),
     );
   } else {
-    operations.push(`İki tarafta da her siparişte ${q(X.params, X.result.best.Q)} ${unit} alınır; depo ihtiyacı değişmez.`);
+    operations.push(t('commentary.opsQtySame', { qty: q(X.params, X.result.best.Q), unit }));
   }
   operations.push(
-    `Yılda ${fmt(cx.ordersPerYear, 2, 2)} sipariş, yaklaşık ${fmt(X.params.yearDays / cx.ordersPerYear, 0, 0)} günde bir (${yT}: ${fmt(cy.ordersPerYear, 2, 2)} sipariş, ${fmt(Y.params.yearDays / cy.ordersPerYear, 0, 0)} günde bir).`,
+    t('commentary.opsFrequency', {
+      ordersX: fmt(cx.ordersPerYear, 2, 2),
+      daysX: fmt(X.params.yearDays / cx.ordersPerYear, 0, 0),
+      y: yT,
+      ordersY: fmt(cy.ordersPerYear, 2, 2),
+      daysY: fmt(Y.params.yearDays / cy.ordersPerYear, 0, 0),
+    }),
   );
   const dV = cx.V - cy.V;
   if (Math.abs(dV) >= EPS_MONEY) {
     operations.push(
-      `Bir siparişte ödenen tutar ${fmtMoney(cy.V)} → ${fmtMoney(cx.V)} ${cur} (${signed(dV, fmtMoney)} ${cur}); stok maliyetinin hesaplandığı stok değeri ${fmtMoney(stockFactor(Y.params.stockBasis) * cy.V)} → ${fmtMoney(stockFactor(X.params.stockBasis) * cx.V)} ${cur}.`,
+      t('commentary.opsPayment', {
+        from: fmtMoney(cy.V),
+        to: fmtMoney(cx.V),
+        diff: signed(dV, fmtMoney),
+        stockFrom: fmtMoney(stockFactor(Y.params.stockBasis) * cy.V),
+        stockTo: fmtMoney(stockFactor(X.params.stockBasis) * cx.V),
+        cur,
+      }),
     );
   }
-  const sx = X.comparison.savings;
-  const sy = Y.comparison.savings;
-  operations.push(
-    `İndirimsiz alıma göre tasarruf: ${xT} ${sx >= EPS_MONEY ? `${fmtMoney(sx)} ${cur}/yıl (${fmtPct(X.comparison.savingsPct, 1)})` : 'yok'}, ${yT} ${sy >= EPS_MONEY ? `${fmtMoney(sy)} ${cur}/yıl (${fmtPct(Y.comparison.savingsPct, 1)})` : 'yok'}.`,
-  );
+  const savingsText = (s: Side) =>
+    s.comparison.savings >= EPS_MONEY
+      ? t('commentary.savingsAmount', { amount: fmtMoney(s.comparison.savings), cur, pct: fmtPct(s.comparison.savingsPct, 1) })
+      : t('commentary.savingsNone');
+  operations.push(t('commentary.opsSavings', { x: xT, savingsX: savingsText(X), y: yT, savingsY: savingsText(Y) }));
 
   // Dikkat edilmesi gerekenler
   if (!tie) {
     const moreStock = cw.stock > cl.stock + 1e-9;
     const moreCash = cw.V > cl.V + EPS_MONEY;
     if (moreStock || moreCash) {
-      cautions.push(
-        `${wTag} daha ucuz ama ${[moreStock ? 'daha büyük sipariş ve stok' : '', moreCash ? 'sipariş başına daha fazla nakit' : ''].filter(Boolean).join(' ile ')} gerektiriyor. Depo kapasitesi veya bütçe sınırı varsa önce bunun karşılanabildiğini doğrulayın.`,
-      );
+      const key = moreStock && moreCash ? 'commentary.cautionStockAndCash' : moreStock ? 'commentary.cautionStock' : 'commentary.cautionCash';
+      cautions.push(t(key, { w: wTag }));
     } else {
-      cautions.push(`${wTag} hem daha ucuz hem de daha az stok ve sipariş başına daha az nakit gerektiriyor; maliyet ve operasyon açısından aynı yönde avantajlı.`);
+      cautions.push(t('commentary.cautionAligned', { w: wTag }));
     }
-    cautions.push('Maliyet farkına stokta bağlanan sermayenin maliyeti (i oranı) zaten dahildir; gösterilen tasarruf bu maliyet düşüldükten sonraki net tutardır.');
+    cautions.push(t('commentary.cautionNetSavings'));
   }
-  if (!sameD) cautions.push('Yıllık gereksinimler farklı: toplam maliyetler değil, birim talep başına maliyetler karşılaştırıldı.');
-  cautions.push('Model yalnız maliyetleri karşılaştırır. Tedarikçinin teslim süresi, kalitesi, ödeme vadesi ve güvenilirliği gibi etkenler ayrıca değerlendirilmelidir.');
+  if (!sameD) cautions.push(t('commentary.cautionDemandDiffers'));
+  cautions.push(t('commentary.cautionModelScope'));
 
   const recommendation = tie
-    ? `İki ${noun} maliyet açısından aynı. ${cx.stock < cy.stock ? `${xT} daha az stok gerektirdiği için operasyonel olarak daha rahat olabilir.` : cy.stock < cx.stock ? `${yT} daha az stok gerektirdiği için operasyonel olarak daha rahat olabilir.` : 'Seçimi maliyet dışındaki koşullara göre yapın.'}`
-    : `${label(wTag, W)} ile çalışın ve her siparişte ${q(W.params, W.result.best.Q)} ${unit} sipariş verin (yılda ${fmt(cw.ordersPerYear, 2, 2)} sipariş). ${sameD ? `Bu seçim ${lTag} seçeneğine göre yılda ${fmtMoney(cl.total - cw.total)} ${cur} tasarruf sağlar.` : ''}`.trim();
+    ? sentences(
+        t(onlyOffer ? 'commentary.recTieOffer' : 'commentary.recTieScenario'),
+        cx.stock < cy.stock
+          ? t('commentary.recTieLessStock', { side: xT })
+          : cy.stock < cx.stock
+            ? t('commentary.recTieLessStock', { side: yT })
+            : t('commentary.recTieChoose'),
+      )
+    : sentences(
+        t('commentary.recWinner', { side: label(wTag, W), qty: q(W.params, W.result.best.Q), unit, orders: fmt(cw.ordersPerYear, 2, 2) }),
+        sameD ? t('commentary.recSaving', { l: lTag, amount: fmtMoney(cl.total - cw.total), cur }) : '',
+      );
 
   return { verdict: tie ? 'esit' : winB ? 'B' : 'A', headline, summary, reasons, operations, cautions, recommendation };
 }

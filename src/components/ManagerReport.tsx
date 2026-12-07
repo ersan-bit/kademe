@@ -1,6 +1,7 @@
 import { demandSensitivity } from '../engine/management';
 import { fmt, fmtMoney, fmtNum, fmtPct, fmtPrice } from '../engine/format';
 import type { CostBreakdown } from '../engine/types';
+import { getLocale, rich, t } from '../i18n';
 import type { Analysis } from '../state/store';
 import { basisText, costItems, cur as curOf, fmtQ, stockName, unitL } from './common';
 import { ReorderPanel } from './Reorder';
@@ -35,13 +36,13 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
   };
   const rows: Row[] = [
     {
-      label: `Sipariş miktarı (${unit})`,
+      label: t('managerReport.rowQ', { unit }),
       get: (x) => x.Q,
       show: q,
       diffShow: q,
     },
     {
-      label: 'Yıllık sipariş sayısı',
+      label: t('managerReport.rowOrdersPerYear'),
       get: (x) => x.ordersPerYear,
       show: (n) => fmt(n, 2, 2),
       diffShow: (n) => fmt(n, 2, 2),
@@ -54,19 +55,19 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
       diffShow: qs,
     },
     {
-      label: `Bir siparişin tutarı (${cur})`,
+      label: t('managerReport.rowOrderValue', { cur }),
       get: (x) => x.V,
       show: fmtMoney,
       diffShow: fmtMoney,
     },
     {
-      label: `Ortalama birim maliyet (${cur}/${unit})`,
+      label: t('managerReport.rowAvgUnitCost', { cur, unit }),
       get: (x) => x.avgUnitCost,
       show: (n) => fmt(n, 2, 4),
       diffShow: (n) => fmt(n, 2, 4),
     },
     ...costItems(params).map((it) => ({
-      label: `${it.label} (${cur}/yıl)`,
+      label: t('managerReport.rowCostItem', { label: it.label, cur }),
       get: (x: CostBreakdown) => x[it.key] as number,
       show: fmtMoney,
       diffShow: fmtMoney,
@@ -75,12 +76,12 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
 
   // Tasarrufun kaynağı: hangi kalemler azalıyor, hangileri artıyor
   const items = costItems(params).map((it) => ({
-    label: it.label.toLocaleLowerCase('tr-TR'),
+    label: it.label.toLocaleLowerCase(getLocale()),
     d: (c[it.key] as number) - (r[it.key] as number),
   }));
   const down = items.filter((x) => x.d <= -0.005);
   const up = items.filter((x) => x.d >= 0.005);
-  const list = (xs: typeof items) => xs.map((x) => `${x.label} ${fmtMoney(Math.abs(x.d))} ${cur}`).join(', ');
+  const list = (xs: typeof items) => xs.map((x) => t('managerReport.savingItem', { label: x.label, amount: fmtMoney(Math.abs(x.d)), cur })).join(t('managerReport.listSep'));
 
   const demand = demandSensitivity(params, Qs);
   const nextDays = params.yearDays / c.ordersPerYear;
@@ -88,18 +89,15 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
   return (
     <div className="pr-manager">
       <section className="pr-block">
-        <p className="pr-sub-h">İndirimsiz alımla karşılaştırma</p>
-        <p className="pr-text">
-          İndirimsiz alımda bütün miktara 1. kademenin fiyatı ({fmtPrice(c1)} {cur}/{unit}) uygulanır ve sipariş miktarı aynı yöntemle yeniden en iyi hale getirilir. Fark
-          sütunu “kademeli teklif − indirimsiz alım” olarak verilmiştir.
-        </p>
+        <p className="pr-sub-h">{t('managerReport.comparisonTitle')}</p>
+        <p className="pr-text">{t('managerReport.comparisonIntro', { price: fmtPrice(c1), cur, unit })}</p>
         <table className="table pr-table">
           <thead>
             <tr>
               <th />
-              <th className="r">İndirimsiz alım</th>
-              <th className="r">Kademeli teklif (öneri)</th>
-              <th className="r">Fark</th>
+              <th className="r">{t('managerReport.colNoDiscount')}</th>
+              <th className="r">{t('managerReport.colTiered')}</th>
+              <th className="r">{t('managerReport.colDiff')}</th>
             </tr>
           </thead>
           <tbody>
@@ -114,7 +112,7 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
           </tbody>
           <tfoot>
             <tr>
-              <td>Yıllık toplam maliyet ({cur}/yıl)</td>
+              <td>{t('managerReport.totalRow', { cur })}</td>
               <td className="r num">{fmtMoney(r.total)}</td>
               <td className="r num">{fmtMoney(c.total)}</td>
               <td className="r num">{diff(c.total - r.total, fmtMoney)}</td>
@@ -124,42 +122,38 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
         <p className="pr-text">
           {comparison.savings >= 0.005 ? (
             <>
-              Kademeli teklif yılda{' '}
-              <strong>
-                {fmtMoney(comparison.savings)} {cur}
-              </strong>{' '}
-              ({fmtPct(comparison.savingsPct)}) tasarruf sağlar.
-              {down.length > 0 && <> Azalan kalemler: {list(down)}.</>}
-              {up.length > 0 && <> Artan kalemler: {list(up)}.</>}
+              {rich('managerReport.savingsSentence', { amount: fmtMoney(comparison.savings), cur, pct: fmtPct(comparison.savingsPct) })}
+              {down.length > 0 && <> {t('managerReport.decreasingItems', { list: list(down) })}</>}
+              {up.length > 0 && <> {t('managerReport.increasingItems', { list: list(up) })}</>}
             </>
           ) : (
-            <>Önerilen miktar ilk kademede kaldığı için kademeli teklif bu koşullarda indirimsiz alıma göre ek tasarruf sağlamaz.</>
+            t('managerReport.noSaving')
           )}
         </p>
       </section>
 
       <section className="pr-block">
-        <p className="pr-sub-h">Nakit ve stok etkisi</p>
+        <p className="pr-sub-h">{t('managerReport.cashTitle')}</p>
         <dl className="pr-facts pr-facts-wide">
           <div>
             <dt>
-              Bir siparişin tutarı <Tex math="V(Q^*)" />
+              {t('managerReport.orderValue')} <Tex math="V(Q^*)" />
             </dt>
             <dd>
-              {fmtMoney(c.V)} {cur}; yılda {fmt(c.ordersPerYear, 2, 2)} kez, yaklaşık {fmt(nextDays, 0, 0)} günde bir
+              {t('managerReport.orderValueDetail', { amount: fmtMoney(c.V), cur, n: fmt(c.ordersPerYear, 2, 2), days: fmt(nextDays, 0, 0) })}
             </dd>
           </div>
           <div>
             <dt>
-              Yıllık satın alma bedeli <Tex math="D\,V(Q^*)/Q^*" />
+              {t('managerReport.annualPurchase')} <Tex math="D\,V(Q^*)/Q^*" />
             </dt>
             <dd>
-              {fmtMoney(c.purchase)} {cur}/yıl
+              {fmtMoney(c.purchase)} {t('managerReport.perYear', { u: cur })}
             </dd>
           </div>
           <div>
             <dt>
-              Depoda en fazla bulunacak miktar <Tex math="Q^*" /> ve değeri <Tex math="V(Q^*)" />
+              {rich('managerReport.maxStock', { q: <Tex math="Q^*" />, v: <Tex math="V(Q^*)" /> })}
             </dt>
             <dd>
               {q(Qs)} {unit}; {fmtMoney(c.V)} {cur}
@@ -168,7 +162,7 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
           {params.stockBasis === 'ortalama' && (
             <div>
               <dt>
-                Ortalama stok <Tex math="\bar I = Q^*/2" /> ve değeri <Tex math="\bar c(Q^*)\,\bar I = V(Q^*)/2" />
+                {rich('managerReport.avgStock', { i: <Tex math="\bar I = Q^*/2" />, v: <Tex math="\bar c(Q^*)\,\bar I = V(Q^*)/2" /> })}
               </dt>
               <dd>
                 {qs(c.stock)} {unit}; {fmtMoney(c.V / 2)} {cur}
@@ -176,44 +170,37 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
             </div>
           )}
           <div>
-            <dt>Yıllık stok bulundurma maliyeti ({basisText(params)})</dt>
+            <dt>{t('managerReport.holdingCost', { basis: basisText(params) })}</dt>
             <dd>
-              {fmtMoney(c.holding)} {cur}/yıl
+              {fmtMoney(c.holding)} {t('managerReport.perYear', { u: cur })}
             </dd>
           </div>
         </dl>
       </section>
 
       <section className="pr-block">
-        <p className="pr-sub-h">Stok seviyesi ve yeniden sipariş noktası</p>
+        <p className="pr-sub-h">{t('managerReport.reorderTitle')}</p>
         <ReorderPanel params={params} Q={Qs} printWidth={700} />
       </section>
 
       <section className="pr-block">
-        <p className="pr-sub-h">Talep değişirse</p>
-        <p className="pr-text">
-          Diğer bütün girdiler aynı kalırken yıllık gereksinim değişirse önerilen miktar ve yıllık maliyet aşağıdaki gibi olur. Son iki sütun, sipariş miktarı {q(Qs)}{' '}
-          {unit} olarak bırakılırsa oluşacak yıllık maliyeti ve miktarı yeni talebe göre güncellemenin kazancını gösterir.
-        </p>
+        <p className="pr-sub-h">{t('managerReport.demandTitle')}</p>
+        <p className="pr-text">{t('managerReport.demandIntro', { q: q(Qs), unit })}</p>
         <table className="table pr-table">
           <thead>
             <tr>
-              <th>Talep değişimi</th>
+              <th>{t('managerReport.colDemandChange')}</th>
               <th className="r">
-                <Tex math="D" /> ({unit}/yıl)
+                <Tex math="D" /> ({t('managerReport.perYear', { u: unit })})
               </th>
+              <th className="r">{rich('managerReport.colNewQ', { q: <Tex math="Q^*" />, unit })}</th>
+              <th className="c">{t('managerReport.colTier')}</th>
+              <th className="r">{t('managerReport.colOrdersPerYear')}</th>
               <th className="r">
-                Yeni <Tex math="Q^*" /> ({unit})
+                <Tex math="K(Q^*)" /> ({t('managerReport.perYear', { u: cur })})
               </th>
-              <th className="c">Kademe</th>
-              <th className="r">Sipariş/yıl</th>
-              <th className="r">
-                <Tex math="K(Q^*)" /> ({cur}/yıl)
-              </th>
-              <th className="r">
-                Miktar {q(Qs)} kalırsa ({cur}/yıl)
-              </th>
-              <th className="r">Güncellemenin kazancı ({cur}/yıl)</th>
+              <th className="r">{t('managerReport.colKeep', { q: q(Qs), cur })}</th>
+              <th className="r">{t('managerReport.colGain', { cur })}</th>
             </tr>
           </thead>
           <tbody>
@@ -221,7 +208,7 @@ export function ManagerReport({ analysis }: { analysis: Analysis }) {
               const base = Math.abs(d.factor - 1) < 1e-9;
               return (
                 <tr key={d.factor} className={base ? 'best-row' : ''}>
-                  <td>{base ? 'Mevcut talep' : diff((d.factor - 1) * 100, (n) => `%${fmt(n, 0, 0)}`)}</td>
+                  <td>{base ? t('managerReport.currentDemand') : diff((d.factor - 1) * 100, (n) => fmtPct(n / 100, 0))}</td>
                   <td className="r num">{fmtNum(d.D)}</td>
                   <td className="r num">{q(d.Q)}</td>
                   <td className="c num">{d.tierJ}</td>

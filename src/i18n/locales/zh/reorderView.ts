@@ -1,0 +1,28 @@
+// 再订货点与库存水平图表 (src/components/Reorder.tsx) — 简体中文
+export default {
+  texUnitPerDay: '{unit}/天',
+  texDays: '天',
+  sentenceSimple: '当在手库存降至 {qty} {unit} 时下单；该批货物在 {lead} 天后、库存恰好用完时到达。',
+  sentenceInTransit:
+    '由于提前期（{lead} 天）长于订货间隔（{cycle} 天），下单时已有 {n} 张订单在途。当库存位置（在手 + 在途）降至 {qty} {unit}，即在手库存降至 {onHand} {unit} 时下单。',
+  cycleTime: '订货间隔',
+  days: '{n} 天',
+  yearDays: '年工作日',
+  daysPerYear: '{n} 天/年',
+  leadTime: '提前期',
+  reorderPoint: '再订货点',
+  stockPosition: '{qty} {unit}（库存位置）',
+  inTransit: '下单时的在途订单',
+  onHandAtOrder: '下单时的在手库存',
+  noLeadTime: '未填写提前期',
+  chartTitle: '库存水平',
+  captionFullYear: '一年 (G = {days} 天)，{cycles} 个订货周期',
+  captionPartial: '由于每年有 {orders} 次订单，仅显示前 {cycles} 个订货周期',
+  captionBasisEnb: '库存持有成本按最大库存 (I_enb = Q*) 计算',
+  captionBasisAvg: '库存持有成本按平均库存 (Ī = Q*/2) 计算',
+  captionDots: '圆点表示下单时刻',
+  captionSep: '；',
+  axisTime: '时间，天',
+  axisStock: '库存，{unit}',
+  noLeadTimeNote: '如果在“创建分析”页面填写提前期 (L)，将计算再订货点，并在图表中显示下单时刻。',
+};

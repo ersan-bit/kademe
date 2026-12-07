@@ -1,0 +1,48 @@
+// negoScreen — Bahasa Indonesia
+export default {
+  analysisFallback: 'Analisis',
+  defaultName: '{name} (negosiasi)',
+  savedNotice: '“{name}” disimpan sebagai skenario. Anda dapat membandingkannya dengan penawaran saat ini di layar Skenario.',
+  msgUpper: 'Batas tingkat {n}: {error}',
+  msgPrice: 'Harga tingkat {n}: {error}',
+  currentTitle: 'Penawaran saat ini',
+  currentDesc: 'Perhitungan negosiasi dilakukan berdasarkan analisis yang terakhir dihitung; semua input lain (D, A₁, A₂, i, metode stok) tetap sama.',
+  recommendedQty: 'Kuantitas pesanan yang direkomendasikan',
+  qtyInTier: '{q} {unit} (pada rentang tingkat ke-{j})',
+  annualCost: 'Total biaya tahunan {sym}',
+  amountPerYear: '{amount} {cur}/tahun',
+  whatIfTitle: '1. Bagaimana jika?',
+  whatIfDesc:
+    'Tulis harga atau batas tingkat yang dibicarakan dengan pemasok; kuantitas pesanan terbaik yang baru dan biaya tahunan ditampilkan berdampingan dengan penawaran saat ini. Analisis itu sendiri tidak berubah.',
+  backToCurrent: 'Kembali ke penawaran saat ini',
+  colTier: 'Tingkat',
+  colUpper: 'Batas atas {sym} ({unit})',
+  colCurrentUpper: 'Batas saat ini',
+  colPrice: 'Harga satuan {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Harga saat ini',
+  ariaUpper: 'Batas atas baru tingkat {n}',
+  ariaPrice: 'Harga satuan baru tingkat {n}',
+  saveLabel: 'Simpan penawaran baru sebagai skenario',
+  save: 'Simpan',
+  compareHint: 'Jika Anda mengubah harga atau batas, perbandingan akan muncul di sini.',
+  targetTitle: 'Target penghematan',
+  targetDesc:
+    'Bagian 2 dan 4 dihitung berdasarkan target ini: agar total biaya tahunan turun setidaknya sebesar ini, berapa harga atau batas satu tingkat saja yang diperlukan?',
+  targetKind: 'Jenis target',
+  modePercent: 'Persen (%)',
+  modeAmount: 'Jumlah ({cur}/tahun)',
+  targetAria: 'Target penghematan tahunan',
+  ofAnnualCost: 'dari biaya tahunan',
+  curPerYear: '{cur}/tahun',
+  targetText: 'Target: menghemat {saving} {cur} per tahun, yaitu {k} paling tinggi <strong>{kt} {cur}/tahun</strong> ({pct}).',
+  priceTitle: '2. Harga yang diperlukan untuk target penghematan',
+  priceDesc:
+    'Jika tingkat lain tetap sama, berapa harga tertinggi tingkat ini saja? Harga tidak boleh turun di bawah harga tingkat berikutnya; harga yang diperlukan dibulatkan ke bawah hingga 4 angka desimal.',
+  enterValidTarget: 'Masukkan target yang valid.',
+  switchTitle: '3. Harga yang membuat tingkat terpilih',
+  switchDesc:
+    'Tidak bergantung pada target. Untuk setiap tingkat selain yang direkomendasikan: pada harga tertinggi berapa kuantitas yang direkomendasikan beralih ke rentang tingkat ini? Untuk tingkat yang direkomendasikan: seberapa naik harga agar rekomendasi berubah?',
+  boundaryTitle: '4. Jika batas tingkat berubah',
+  boundaryDesc:
+    'Jika batas dan harga lain tetap sama, berapa nilai tertinggi batas ini saja? Ketika batas turun, harga diskon tingkat berikutnya mulai lebih awal; batas tetap berada di atas batas sebelumnya.',
+};

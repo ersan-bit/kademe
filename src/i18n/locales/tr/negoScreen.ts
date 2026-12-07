@@ -1,0 +1,48 @@
+// Pazarlık asistanı ekranı (src/screens/NegotiationScreen.tsx)
+export default {
+  analysisFallback: 'Analiz',
+  defaultName: '{name} (pazarlık)',
+  savedNotice: '“{name}” senaryo olarak kaydedildi. Senaryolar ekranında mevcut teklifle karşılaştırabilirsiniz.',
+  msgUpper: '{n}. kademe sınırı: {error}',
+  msgPrice: '{n}. kademe fiyatı: {error}',
+  currentTitle: 'Mevcut teklif',
+  currentDesc: 'Pazarlık hesapları son hesaplanan analize göre yapılır; diğer bütün girdiler (D, A₁, A₂, i, stok yöntemi) aynı kalır.',
+  recommendedQty: 'Önerilen sipariş miktarı',
+  qtyInTier: '{q} {unit} ({j}. kademe aralığında)',
+  annualCost: 'Yıllık toplam maliyet {sym}',
+  amountPerYear: '{amount} {cur}/yıl',
+  whatIfTitle: '1. Ya şöyle olursa?',
+  whatIfDesc:
+    'Tedarikçiyle konuşulan fiyatları veya kademe sınırlarını yazın; yeni en iyi sipariş miktarı ve yıllık maliyet mevcut teklifle yan yana gösterilir. Analizin kendisi değişmez.',
+  backToCurrent: 'Mevcut teklife dön',
+  colTier: 'Kademe',
+  colUpper: 'Üst sınır {sym} ({unit})',
+  colCurrentUpper: 'Mevcut sınır',
+  colPrice: 'Birim fiyat {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Mevcut fiyat',
+  ariaUpper: '{n}. kademe yeni üst sınırı',
+  ariaPrice: '{n}. kademe yeni birim fiyatı',
+  saveLabel: 'Yeni teklifi senaryo olarak kaydet',
+  save: 'Kaydet',
+  compareHint: 'Bir fiyatı veya sınırı değiştirdiğinizde karşılaştırma burada görünür.',
+  targetTitle: 'Hedef tasarruf',
+  targetDesc:
+    '2. ve 4. bölümler bu hedefe göre hesaplanır: yıllık toplam maliyetin en az bu kadar düşmesi için yalnız bir kademenin fiyatı veya sınırı ne olmalı?',
+  targetKind: 'Hedefin türü',
+  modePercent: 'Yüzde (%)',
+  modeAmount: 'Tutar ({cur}/yıl)',
+  targetAria: 'Hedef yıllık tasarruf',
+  ofAnnualCost: 'yıllık maliyetin',
+  curPerYear: '{cur}/yıl',
+  targetText: 'Hedef: yılda {saving} {cur} tasarruf, yani {k} en fazla <strong>{kt} {cur}/yıl</strong> ({pct}).',
+  priceTitle: '2. Hedef tasarruf için gereken fiyat',
+  priceDesc:
+    'Diğer kademeler aynı kalırken yalnız bu kademenin fiyatı en fazla ne olmalı? Fiyat bir sonraki kademenin fiyatının altına inemez; gereken fiyat 4 ondalığa aşağı yuvarlanır.',
+  enterValidTarget: 'Geçerli bir hedef girin.',
+  switchTitle: '3. Kademeyi seçilir kılan fiyat',
+  switchDesc:
+    'Hedeften bağımsızdır. Öneri dışındaki her kademe için: fiyat en fazla ne olursa önerilen miktar bu kademe aralığına geçer? Önerinin kademesi için: fiyat ne kadar artarsa öneri değişir?',
+  boundaryTitle: '4. Kademe sınırı değişirse',
+  boundaryDesc:
+    'Diğer sınırlar ve fiyatlar aynı kalırken yalnız bu sınır en fazla ne olmalı? Sınır inince sonraki kademenin indirimli fiyatı daha erken başlar; sınır bir önceki sınırın üstünde kalır.',
+};

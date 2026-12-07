@@ -1,5 +1,6 @@
 import type { AnalysisDraft } from '../engine/validate';
 import type { Analysis, NegoState, Scenario } from './store';
+import { t } from '../i18n';
 
 type SaveResult = { ok: boolean; path?: string; error?: string; printed?: boolean };
 
@@ -8,10 +9,15 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Windows'ta geçersiz karakterleri tireye çevirir. */
+function safeFileName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, '-');
+}
+
 /** Rapor dosyası için Windows'ta geçerli bir ad üretir. */
 export function reportFileName(draft: AnalysisDraft | null, ext: 'pdf' | 'xlsx' = 'pdf'): string {
-  const title = [draft?.productName, draft?.productCode].filter(Boolean).join(' ') || 'analiz';
-  return `KADEME raporu - ${title} - ${today()}.${ext}`.replace(/[\\/:*?"<>|]+/g, '-');
+  const title = [draft?.productName, draft?.productCode].filter(Boolean).join(' ') || t('report.fallbackTitle');
+  return safeFileName(`${t('report.fileReport', { title, date: today() })}.${ext}`);
 }
 
 /**
@@ -57,5 +63,5 @@ export async function exportExcel(analysis: Analysis, draft: AnalysisDraft, scen
 
 /** Yedek dosyasının adı */
 export function backupFileName(): string {
-  return `KADEME yedek - ${today()}.json`;
+  return safeFileName(`${t('report.fileBackup', { date: today() })}.json`);
 }

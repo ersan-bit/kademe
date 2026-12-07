@@ -1,6 +1,7 @@
 import { allocation } from '../engine/engine';
 import { reorderPoint } from '../engine/reorder';
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
+import { rich, t } from '../i18n';
 import type { Analysis } from '../state/store';
 import { basisText, cur as curOf, fmtQ, rangeText, stockName, unitL } from './common';
 
@@ -13,20 +14,21 @@ function pricingWords(analysis: Analysis, Q: number): string {
   const unit = unitL(params);
   const cur = curOf(params);
   const parts = allocation(params, Q).filter((r) => r.qty > 0);
-  if (parts.length === 1) return `bütün miktar 1. kademe aralığındadır ve birim fiyat ${fmtPrice(parts[0].tier.price)} ${cur} uygulanır`;
-  return (
-    parts
-      .map((r, n) => {
-        const lead = n === 0 ? 'ilk' : n === parts.length - 1 ? 'kalan' : 'sonraki';
-        const price = n === 0 ? `birim fiyat ${fmtPrice(r.tier.price)} ${cur}` : `${fmtPrice(r.tier.price)} ${cur}`;
-        return `${lead} ${fmtQ(params, r.qty)} ${unit} için ${price}`;
-      })
-      .join(', ') + ' uygulanır'
-  );
+  if (parts.length === 1) return t('decision.pricingSingle', { price: fmtPrice(parts[0].tier.price), cur });
+  const items = parts.map((r, n) => {
+    const key = n === 0 ? 'decision.pricingFirst' : n === parts.length - 1 ? 'decision.pricingLast' : 'decision.pricingNext';
+    return t(key, { qty: fmtQ(params, r.qty), unit, price: fmtPrice(r.tier.price), cur });
+  });
+  return t('decision.pricingList', { items: items.join(t('decision.pricingListSep')) });
 }
 
 /** Qⱼ⁰ kendi kademe aralığına düşmediğinde gösterilen ifade */
-export const NOT_VALID = 'Uygun çözüm aralığında olmadığı için geçerli çözüm değil.';
+export const notValidText = () => t('decision.notValid');
+function NotValid() {
+  return <>{notValidText()}</>;
+}
+/** JSX içinde kullanım için (metin çizim anında etkin dilde okunur) */
+export const NOT_VALID = <NotValid />;
 
 /** Karar: önerinin ne olduğunu ve nedenini sade bir dille, maddeler halinde anlatır. */
 export function Decision({ analysis, compact = false }: { analysis: Analysis; compact?: boolean }) {
@@ -34,7 +36,7 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
   const { best } = result;
   const cur = curOf(params);
   const unit = unitL(params);
-  const t = result.bestTier;
+  const bt = result.bestTier;
   const c = best.cost;
 
   const tierBests = result.tiers.map((ta) => ta.bestInTier).filter((x): x is NonNullable<typeof x> => x !== null);
@@ -47,61 +49,62 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
   return (
     <div className={`decision ${compact ? 'compact' : ''}`}>
       <p className="decision-lead">
-        Her siparişte <strong>{fmtQ(params, best.Q)} {unit}</strong> alın. Bu miktar {t.j}. kademe aralığına düşer; kademeli (artımlı) indirimde miktarın her parçası kendi
-        aralığının fiyatıyla ödenir: {pricingWords(analysis, best.Q)}. Siparişin ortalama birim maliyeti {fmt(c.avgUnitCost, 2, 4)} {cur}/{unit} olur ve bu miktar yıllık
-        toplam maliyeti en düşük olan seçenektir.
+        {rich('decision.lead', {
+          qty: fmtQ(params, best.Q),
+          unit,
+          j: bt.j,
+          pricing: pricingWords(analysis, best.Q),
+          avg: fmt(c.avgUnitCost, 2, 4),
+          cur,
+        })}
       </p>
 
       <div className="decision-grid">
         <div>
-          <h3>Neden bu miktar?</h3>
+          <h3>{t('decision.whyTitle')}</h3>
           <ul className="reasons">
             <li>
               {result.candidates.length === 1
-                ? 'Kendi kademe aralığına düşen tek geçerli sipariş miktarı bu. Yıllık toplam maliyet'
-                : `Kendi kademe aralığına düşen ${result.candidates.length} geçerli sipariş miktarı karşılaştırıldı. En düşük yıllık toplam maliyet`}{' '}
-              <strong>
-                {fmtMoney(c.total)} {cur}
-              </strong>{' '}
-              ile bu miktarda oluşuyor.
+                ? rich('decision.reasonOnlyOne', { total: fmtMoney(c.total), cur })
+                : rich('decision.reasonCompared', { n: result.candidates.length, total: fmtMoney(c.total), cur })}
             </li>
             {runner && (
               <li>
-                En yakın seçenek {fmtQ(params, runner.Q)} {unit} ({runner.tierJ}. kademe aralığında). Bu miktar yılda {fmtMoney(runner.cost.total - c.total)} {cur} daha pahalıya geliyor.
+                {t('decision.reasonRunner', { qty: fmtQ(params, runner.Q), unit, j: runner.tierJ, diff: fmtMoney(runner.cost.total - c.total), cur })}
               </li>
             )}
             {comparison.savings >= 0.005 ? (
               <li>
-                İndirim olmasaydı her adet {fmtPrice(params.tiers[0].price)} {cur} olurdu. O durumda en iyi miktar {fmtQ(params, ref.Q)} {unit}, yıllık maliyet{' '}
-                {fmtMoney(ref.cost.total)} {cur} olurdu. Kademeli teklif yılda{' '}
-                <strong>
-                  {fmtMoney(comparison.savings)} {cur}
-                </strong>{' '}
-                ({fmtPct(comparison.savingsPct)}) tasarruf sağlıyor.
+                {rich('decision.reasonSavings', {
+                  price: fmtPrice(params.tiers[0].price),
+                  cur,
+                  refQty: fmtQ(params, ref.Q),
+                  unit,
+                  refTotal: fmtMoney(ref.cost.total),
+                  savings: fmtMoney(comparison.savings),
+                  pct: fmtPct(comparison.savingsPct),
+                })}
               </li>
             ) : (
-              <li>Önerilen miktar ilk kademede kaldığı için tedarikçinin indirimi bu koşullarda ek tasarruf sağlamıyor.</li>
+              <li>{t('decision.reasonNoSavings')}</li>
             )}
-            <li>
-              Yıllık maliyetin {fmtPct(purchaseShare, 1)} kadarı malın satın alma bedeli; kalanı sipariş verme, ilave parti ve stok bulundurma maliyeti (stok maliyeti{' '}
-              {basisText(params)} hesaplandı).
-            </li>
+            <li>{t('decision.reasonPurchaseShare', { pct: fmtPct(purchaseShare, 1), basis: basisText(params) })}</li>
           </ul>
         </div>
         <div>
-          <h3>Uygulamada</h3>
+          <h3>{t('decision.practiceTitle')}</h3>
           <dl className="facts">
             <div>
-              <dt>Sipariş sıklığı</dt>
-              <dd>
-                Yılda {fmt(c.ordersPerYear, 2, 2)} kez, yaklaşık {fmt(daysBetween, 0, 0)} günde bir
-              </dd>
+              <dt>{t('decision.orderFrequency')}</dt>
+              <dd>{t('decision.orderFrequencyValue', { count: fmt(c.ordersPerYear, 2, 2), days: fmt(daysBetween, 0, 0) })}</dd>
             </div>
             {rp && (
               <div>
-                <dt>Yeniden sipariş noktası</dt>
+                <dt>{t('decision.reorderPoint')}</dt>
                 <dd>
-                  {rp.inTransit > 0 ? `Eldeki stok ${fmtQ(params, rp.onHand)} ${unit} (yolda ${rp.inTransit} sipariş)` : `Stok ${fmtQ(params, rp.R)} ${unit} düzeyine inince`}
+                  {rp.inTransit > 0
+                    ? t('decision.reorderOnHand', { qty: fmtQ(params, rp.onHand), unit, n: rp.inTransit })
+                    : t('decision.reorderAtLevel', { qty: fmtQ(params, rp.R), unit })}
                 </dd>
               </div>
             )}
@@ -112,13 +115,13 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
               </dd>
             </div>
             <div>
-              <dt>Bir siparişin tutarı</dt>
+              <dt>{t('decision.orderValue')}</dt>
               <dd>
                 {fmtMoney(c.V)} {cur}
               </dd>
             </div>
             <div>
-              <dt>Ortalama birim maliyet</dt>
+              <dt>{t('decision.avgUnitCost')}</dt>
               <dd>
                 {fmt(c.avgUnitCost, 2, 4)} {cur}/{unit}
               </dd>
@@ -129,19 +132,17 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
 
       {!compact && (
         <>
-          <h3>Her kademe aralığındaki en iyi sipariş miktarı</h3>
+          <h3>{t('decision.tableTitle')}</h3>
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th className="c">Kademe</th>
-                  <th>Aralık ({unit})</th>
-                  <th className="r">
-                    Aralığın birim fiyatı ({cur}/{unit})
-                  </th>
-                  <th className="r">En iyi sipariş miktarı</th>
-                  <th className="r">Yıllık toplam maliyet ({cur})</th>
-                  <th className="r">Öneriye göre fark ({cur})</th>
+                  <th className="c">{t('decision.colTier')}</th>
+                  <th>{t('decision.colRange', { unit })}</th>
+                  <th className="r">{t('decision.colPrice', { cur, unit })}</th>
+                  <th className="r">{t('decision.colBestQty')}</th>
+                  <th className="r">{t('decision.colTotal', { cur })}</th>
+                  <th className="r">{t('decision.colDiff', { cur })}</th>
                 </tr>
               </thead>
               <tbody>
@@ -157,11 +158,11 @@ export function Decision({ analysis, compact = false }: { analysis: Analysis; co
                         <>
                           <td className="r num">{fmtQ(params, b.Q)}</td>
                           <td className="r num">{fmtMoney(b.cost.total)}</td>
-                          <td className="r num">{isBest ? 'Önerilen' : `+${fmtMoney(b.cost.total - c.total)}`}</td>
+                          <td className="r num">{isBest ? t('decision.recommended') : `+${fmtMoney(b.cost.total - c.total)}`}</td>
                         </>
                       ) : (
                         <td className="r muted" colSpan={3}>
-                          {NOT_VALID}
+                          {notValidText()}
                         </td>
                       )}
                     </tr>

@@ -1,5 +1,6 @@
 import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
 import type { NegoSummary } from '../engine/negoReport';
+import { rich, t } from '../i18n';
 import type { Analysis } from '../state/store';
 import { cur as curOf, fmtQ, rangeText, unitL } from './common';
 import { Tex } from './Tex';
@@ -16,14 +17,14 @@ export function PriceTargetTable({ analysis, summary }: { analysis: Analysis; su
       <table className="table nego-table">
         <thead>
           <tr>
-            <th className="c">Kademe</th>
-            <th>Aralık ({unit})</th>
-            <th className="r">Mevcut fiyat ({cur}/{unit})</th>
-            <th className="r">Gereken en yüksek fiyat</th>
-            <th className="r">Gereken indirim</th>
-            <th className="r">Yeni Q*</th>
-            <th className="c">Yeni kademe</th>
-            <th className="r">Yeni K(Q*) ({cur}/yıl)</th>
+            <th className="c">{t('negoTables.colTier')}</th>
+            <th>{t('negoTables.colRange', { unit })}</th>
+            <th className="r">{t('negoTables.colCurrentPrice', { cur, unit })}</th>
+            <th className="r">{t('negoTables.colMaxPrice')}</th>
+            <th className="r">{t('negoTables.colDiscount')}</th>
+            <th className="r">{t('negoTables.colNewQ')}</th>
+            <th className="c">{t('negoTables.colNewTier')}</th>
+            <th className="r">{t('negoTables.colNewK', { cur })}</th>
           </tr>
         </thead>
         <tbody>
@@ -47,7 +48,9 @@ export function PriceTargetTable({ analysis, summary }: { analysis: Analysis; su
                   </>
                 ) : (
                   <td className="r muted" colSpan={5}>
-                    Ulaşılamaz: fiyat {next ? `${p.j + 1}. kademenin fiyatına (${fmtPrice(next.price)} ${cur})` : 'sıfıra yakın bir değere'} inse bile yılda en fazla {fmtMoney(p.maxSaving)} {cur} kazanılır.
+                    {next
+                      ? t('negoTables.unreachablePriceNext', { j: p.j + 1, price: fmtPrice(next.price), cur, amount: fmtMoney(p.maxSaving) })
+                      : t('negoTables.unreachablePriceZero', { amount: fmtMoney(p.maxSaving), cur })}
                   </td>
                 )}
               </tr>
@@ -64,27 +67,25 @@ export function BoundaryTargetTable({ analysis, summary }: { analysis: Analysis;
   const { params } = analysis;
   const cur = curOf(params);
   const unit = unitL(params);
-  if (summary.boundaries.length === 0) return <p className="muted">Tek kademeli teklifte değiştirilebilecek kademe sınırı yok.</p>;
+  if (summary.boundaries.length === 0) return <p className="muted">{t('negoTables.noBoundaries')}</p>;
   return (
     <div className="table-wrap">
       <table className="table nego-table">
         <thead>
           <tr>
-            <th>Sınır</th>
-            <th className="r">Mevcut ({unit})</th>
-            <th className="r">Gereken en yüksek sınır ({unit})</th>
-            <th className="r">Değişim</th>
-            <th className="r">Yeni Q*</th>
-            <th className="c">Yeni kademe</th>
-            <th className="r">Yeni K(Q*) ({cur}/yıl)</th>
+            <th>{t('negoTables.colBoundary')}</th>
+            <th className="r">{t('negoTables.colCurrent', { unit })}</th>
+            <th className="r">{t('negoTables.colMaxBoundary', { unit })}</th>
+            <th className="r">{t('negoTables.colChange')}</th>
+            <th className="r">{t('negoTables.colNewQ')}</th>
+            <th className="c">{t('negoTables.colNewTier')}</th>
+            <th className="r">{t('negoTables.colNewK', { cur })}</th>
           </tr>
         </thead>
         <tbody>
           {summary.boundaries.map((b) => (
             <tr key={b.j}>
-              <td>
-                <Tex math={`N_{${b.j}}`} /> ({b.j + 1}. kademe fiyatı {fmtPrice(params.tiers[b.j].price)} {cur} buradan sonra başlar)
-              </td>
+              <td>{rich('negoTables.boundaryDesc', { n: <Tex math={`N_{${b.j}}`} />, j: b.j + 1, price: fmtPrice(params.tiers[b.j].price), cur })}</td>
               <td className="r num">{fmtQ(params, b.current)}</td>
               {b.upper !== null && b.solution ? (
                 <>
@@ -98,7 +99,7 @@ export function BoundaryTargetTable({ analysis, summary }: { analysis: Analysis;
                 </>
               ) : (
                 <td className="r muted" colSpan={5}>
-                  Ulaşılamaz: sınır {fmtQ(params, b.minUpper)} {unit} düzeyine inse bile yılda en fazla {fmtMoney(b.maxSaving)} {cur} kazanılır.
+                  {t('negoTables.unreachableBoundary', { q: fmtQ(params, b.minUpper), unit, amount: fmtMoney(b.maxSaving), cur })}
                 </td>
               )}
             </tr>
@@ -119,11 +120,11 @@ export function SwitchTable({ analysis, summary }: { analysis: Analysis; summary
       <table className="table nego-table">
         <thead>
           <tr>
-            <th className="c">Kademe</th>
-            <th>Aralık ({unit})</th>
-            <th className="r">Mevcut fiyat ({cur}/{unit})</th>
-            <th className="r">Eşik fiyat</th>
-            <th>Anlamı</th>
+            <th className="c">{t('negoTables.colTier')}</th>
+            <th>{t('negoTables.colRange', { unit })}</th>
+            <th className="r">{t('negoTables.colCurrentPrice', { cur, unit })}</th>
+            <th className="r">{t('negoTables.colThreshold')}</th>
+            <th>{t('negoTables.colMeaning')}</th>
           </tr>
         </thead>
         <tbody>
@@ -132,19 +133,26 @@ export function SwitchTable({ analysis, summary }: { analysis: Analysis; summary
             let price = '—';
             let text: string;
             if (s.kind === 'oneri') {
-              if (s.price === null) text = 'Öneri bu kademede. İlk kademenin fiyatı için üst sınır yoktur.';
+              if (s.price === null) text = t('negoTables.switchFirstNoCap');
               else if (s.holdsToCap) {
                 price = fmtPrice(s.price);
-                text = `Öneri bu kademede. Fiyat önceki kademenin fiyatına (${fmtPrice(s.price)} ${cur}) kadar çıksa da öneri bu kademede kalır.`;
+                text = t('negoTables.switchHoldsToCap', { price: fmtPrice(s.price), cur });
               } else {
                 price = fmtPrice(s.price);
-                text = `Öneri bu kademede. Fiyat ${fmtPrice(s.price)} ${cur} değerini aşarsa öneri başka kademeye geçer.`;
+                text = t('negoTables.switchLeaves', { price: fmtPrice(s.price), cur });
               }
             } else if (s.kind === 'gecis' && s.price !== null && s.solution) {
               price = fmtPrice(s.price);
-              text = `Fiyat ${fmtPrice(s.price)} ${cur} veya altına inerse (${fmtPct((s.current - s.price) / s.current, 2)} indirim) öneri bu kademeye geçer: Q* = ${fmtQ(params, s.solution.Q)} ${unit}, K = ${fmtMoney(s.solution.total)} ${cur}/yıl.`;
+              text = t('negoTables.switchEnters', {
+                price: fmtPrice(s.price),
+                cur,
+                pct: fmtPct((s.current - s.price) / s.current, 2),
+                q: fmtQ(params, s.solution.Q),
+                unit,
+                total: fmtMoney(s.solution.total),
+              });
             } else {
-              text = `Fiyat sıralaması korunarak (${s.j < params.tiers.length ? `${s.j + 1}. kademenin fiyatının altına inmeden` : 'sıfırın üstünde'}) öneri bu kademeye geçmez.`;
+              text = s.j < params.tiers.length ? t('negoTables.switchNeverNext', { j: s.j + 1 }) : t('negoTables.switchNeverZero');
             }
             return (
               <tr key={s.j} className={s.kind === 'oneri' ? 'best-row' : ''}>
@@ -170,13 +178,13 @@ export function WhatIfCompare({ base, alt }: { base: Analysis; alt: Analysis }) 
   const a = base.result.best.cost;
   const b = alt.result.best.cost;
   const rows: { label: string; x: number; y: number; f: (n: number) => string }[] = [
-    { label: `Önerilen sipariş miktarı Q* (${unit})`, x: a.Q, y: b.Q, f: (n) => fmtQ(params, n) },
-    { label: 'Q*’ın düştüğü kademe', x: base.result.bestTier.j, y: alt.result.bestTier.j, f: (n) => fmt(n, 0, 0) },
-    { label: 'Yıllık sipariş sayısı', x: a.ordersPerYear, y: b.ordersPerYear, f: (n) => fmt(n, 2, 2) },
-    { label: `Bir siparişin tutarı (${cur})`, x: a.V, y: b.V, f: fmtMoney },
-    { label: `Ortalama birim maliyet (${cur}/${unit})`, x: a.avgUnitCost, y: b.avgUnitCost, f: (n) => fmt(n, 2, 4) },
-    { label: `Satın alma maliyeti (${cur}/yıl)`, x: a.purchase, y: b.purchase, f: fmtMoney },
-    { label: `Stok bulundurma maliyeti (${cur}/yıl)`, x: a.holding, y: b.holding, f: fmtMoney },
+    { label: t('negoTables.rowQ', { unit }), x: a.Q, y: b.Q, f: (n) => fmtQ(params, n) },
+    { label: t('negoTables.rowTierOfQ'), x: base.result.bestTier.j, y: alt.result.bestTier.j, f: (n) => fmt(n, 0, 0) },
+    { label: t('negoTables.rowOrdersPerYear'), x: a.ordersPerYear, y: b.ordersPerYear, f: (n) => fmt(n, 2, 2) },
+    { label: t('negoTables.rowOrderValue', { cur }), x: a.V, y: b.V, f: fmtMoney },
+    { label: t('negoTables.rowAvgUnitCost', { cur, unit }), x: a.avgUnitCost, y: b.avgUnitCost, f: (n) => fmt(n, 2, 4) },
+    { label: t('negoTables.rowPurchase', { cur }), x: a.purchase, y: b.purchase, f: fmtMoney },
+    { label: t('negoTables.rowHolding', { cur }), x: a.holding, y: b.holding, f: fmtMoney },
   ];
   const d = b.total - a.total;
   return (
@@ -186,9 +194,9 @@ export function WhatIfCompare({ base, alt }: { base: Analysis; alt: Analysis }) 
           <thead>
             <tr>
               <th />
-              <th className="r">Mevcut teklif</th>
-              <th className="r">Yeni teklif</th>
-              <th className="r">Fark</th>
+              <th className="r">{t('negoTables.colCurrentOffer')}</th>
+              <th className="r">{t('negoTables.colNewOffer')}</th>
+              <th className="r">{t('negoTables.colDiff')}</th>
             </tr>
           </thead>
           <tbody>
@@ -203,7 +211,7 @@ export function WhatIfCompare({ base, alt }: { base: Analysis; alt: Analysis }) 
           </tbody>
           <tfoot>
             <tr>
-              <td>Yıllık toplam maliyet K(Q*) ({cur}/yıl)</td>
+              <td>{t('negoTables.totalRow', { cur })}</td>
               <td className="r num">{fmtMoney(a.total)}</td>
               <td className="r num">{fmtMoney(b.total)}</td>
               <td className="r num">{signed(d, fmtMoney)}</td>
@@ -213,10 +221,10 @@ export function WhatIfCompare({ base, alt }: { base: Analysis; alt: Analysis }) 
       </div>
       <p className="nego-verdict">
         {Math.abs(d) < 0.005
-          ? 'Yeni teklif yıllık maliyeti değiştirmiyor.'
+          ? t('negoTables.verdictSame')
           : d < 0
-            ? `Yeni teklif yılda ${fmtMoney(-d)} ${cur} (${fmtPct(-d / a.total, 2)}) daha ucuz.`
-            : `Yeni teklif yılda ${fmtMoney(d)} ${cur} (${fmtPct(d / a.total, 2)}) daha pahalı.`}
+            ? t('negoTables.verdictCheaper', { amount: fmtMoney(-d), cur, pct: fmtPct(-d / a.total, 2) })
+            : t('negoTables.verdictDearer', { amount: fmtMoney(d), cur, pct: fmtPct(d / a.total, 2) })}
       </p>
     </>
   );
@@ -232,22 +240,22 @@ export function WhatIfTiers({ base, alt }: { base: Analysis; alt: Analysis }) {
       <table className="table nego-table">
         <thead>
           <tr>
-            <th className="c">Kademe</th>
-            <th>Mevcut aralık ({unit})</th>
-            <th>Yeni aralık ({unit})</th>
-            <th className="r">Mevcut fiyat ({cur}/{unit})</th>
-            <th className="r">Yeni fiyat ({cur}/{unit})</th>
+            <th className="c">{t('negoTables.colTier')}</th>
+            <th>{t('negoTables.colCurrentRange', { unit })}</th>
+            <th>{t('negoTables.colNewRange', { unit })}</th>
+            <th className="r">{t('negoTables.colCurrentPrice', { cur, unit })}</th>
+            <th className="r">{t('negoTables.colNewPrice', { cur, unit })}</th>
           </tr>
         </thead>
         <tbody>
-          {params.tiers.map((t, k) => {
+          {params.tiers.map((tier, k) => {
             const n = alt.params.tiers[k];
             return (
-              <tr key={t.j}>
-                <td className="c num">{t.j}</td>
-                <td>{rangeText(params, t)}</td>
+              <tr key={tier.j}>
+                <td className="c num">{tier.j}</td>
+                <td>{rangeText(params, tier)}</td>
                 <td>{n ? rangeText(alt.params, n) : '—'}</td>
-                <td className="r num">{fmtPrice(t.price)}</td>
+                <td className="r num">{fmtPrice(tier.price)}</td>
                 <td className="r num">{n ? fmtPrice(n.price) : '—'}</td>
               </tr>
             );

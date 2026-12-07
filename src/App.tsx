@@ -26,30 +26,44 @@ import { HelpScreen } from './screens/HelpScreen';
 import { ExcelButton, ReportButton } from './screens/ResultsScreen';
 import { PrintReport } from './components/PrintReport';
 import { exportExcel, exportReport } from './state/report';
+import { t } from './i18n';
 
-const NAV: { id: ScreenId; label: string; hint: string; icon: LucideIcon }[] = [
-  { id: 'analiz', label: 'Analiz oluştur', hint: 'Ürün, talep ve maliyetler', icon: ClipboardPen },
-  { id: 'kademeler', label: 'Fiyat kademeleri', hint: 'Sınırlar ve birim fiyatlar', icon: ChartNoAxesColumnDecreasing },
-  { id: 'sonuclar', label: 'Sonuçlar', hint: 'Öneri, maliyet ve grafikler', icon: Target },
-  { id: 'adimlar', label: 'Hesap adımları', hint: 'Adaylar ve formüller', icon: Sigma },
-  { id: 'pazarlik', label: 'Pazarlık asistanı', hint: 'Fiyat ve sınır hedefleri', icon: Handshake },
-  { id: 'senaryolar', label: 'Senaryolar', hint: 'Kaydet ve karşılaştır', icon: Layers },
+type NavItem = { id: ScreenId; readonly label: string; readonly hint: string; icon: LucideIcon };
+
+// Metinler çizim anında okunur (dil değişince yeni dilde gelsin diye).
+const NAV: NavItem[] = [
+  { id: 'analiz', get label() { return t('app.screenAnalysis'); }, get hint() { return t('app.hintAnalysis'); }, icon: ClipboardPen },
+  { id: 'kademeler', get label() { return t('app.screenTiers'); }, get hint() { return t('app.hintTiers'); }, icon: ChartNoAxesColumnDecreasing },
+  { id: 'sonuclar', get label() { return t('app.screenResults'); }, get hint() { return t('app.hintResults'); }, icon: Target },
+  { id: 'adimlar', get label() { return t('app.screenSteps'); }, get hint() { return t('app.hintSteps'); }, icon: Sigma },
+  { id: 'pazarlik', get label() { return t('app.screenNegotiation'); }, get hint() { return t('app.hintNegotiation'); }, icon: Handshake },
+  { id: 'senaryolar', get label() { return t('app.screenScenarios'); }, get hint() { return t('app.hintScenarios'); }, icon: Layers },
 ];
 
-const NAV_BOTTOM: { id: ScreenId; label: string; hint: string; icon: LucideIcon }[] = [
-  { id: 'ayarlar', label: 'Ayarlar', hint: 'Görünüm ve veri yönetimi', icon: SettingsIcon },
+const NAV_BOTTOM: NavItem[] = [
+  { id: 'ayarlar', get label() { return t('app.screenSettings'); }, get hint() { return t('app.hintSettings'); }, icon: SettingsIcon },
 ];
 
-const TITLES: Record<ScreenId, string> = {
-  analiz: 'Analiz oluştur',
-  kademeler: 'Fiyat kademeleri',
-  sonuclar: 'Sonuçlar',
-  adimlar: 'Hesap adımları',
-  pazarlik: 'Pazarlık asistanı',
-  senaryolar: 'Senaryolar',
-  ayarlar: 'Ayarlar',
-  yardim: 'Yardım',
-};
+function screenTitle(id: ScreenId): string {
+  switch (id) {
+    case 'analiz':
+      return t('app.screenAnalysis');
+    case 'kademeler':
+      return t('app.screenTiers');
+    case 'sonuclar':
+      return t('app.screenResults');
+    case 'adimlar':
+      return t('app.screenSteps');
+    case 'pazarlik':
+      return t('app.screenNegotiation');
+    case 'senaryolar':
+      return t('app.screenScenarios');
+    case 'ayarlar':
+      return t('app.screenSettings');
+    case 'yardim':
+      return t('app.screenHelp');
+  }
+}
 
 export default function App() {
   const s = useStore();
@@ -66,8 +80,8 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 4200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setNotice(null), 4200);
+    return () => clearTimeout(timer);
   }, [notice, setNotice]);
 
   // Ctrl+B: yan menüyü aç/kapat
@@ -86,23 +100,23 @@ export default function App() {
   useEffect(() => {
     window.kademeExportPdf = () => {
       if (!s.analysis) {
-        setNotice({ kind: 'error', text: 'Rapor için önce Hesapla’ya basın.' });
+        setNotice({ kind: 'error', text: t('app.reportNeedsCalc') });
         return;
       }
       exportReport(s.calcDraft).then((r) => {
-        if (r.ok && r.path) setNotice({ kind: 'ok', text: `Rapor kaydedildi: ${r.path}` });
-        else if (r.error) setNotice({ kind: 'error', text: `Rapor kaydedilemedi: ${r.error}` });
+        if (r.ok && r.path) setNotice({ kind: 'ok', text: t('app.reportSaved', { path: r.path }) });
+        else if (r.error) setNotice({ kind: 'error', text: t('app.reportFailed', { error: r.error }) });
       });
     };
     window.kademeExportExcel = () => {
       if (!s.analysis || !s.calcDraft) {
-        setNotice({ kind: 'error', text: 'Excel raporu için önce Hesapla’ya basın.' });
+        setNotice({ kind: 'error', text: t('app.excelNeedsCalc') });
         return;
       }
       exportExcel(s.analysis, s.calcDraft, s.scenarios, s.nego).then((r) => {
-        if (r.ok && r.path) setNotice({ kind: 'ok', text: `Excel raporu kaydedildi: ${r.path}` });
-        else if (r.ok) setNotice({ kind: 'ok', text: 'Excel raporu indirildi.' });
-        else if (r.error) setNotice({ kind: 'error', text: `Excel raporu kaydedilemedi: ${r.error}` });
+        if (r.ok && r.path) setNotice({ kind: 'ok', text: t('app.excelSaved', { path: r.path }) });
+        else if (r.ok) setNotice({ kind: 'ok', text: t('app.excelDownloaded') });
+        else if (r.error) setNotice({ kind: 'error', text: t('app.excelFailed', { error: r.error }) });
       });
     };
     window.kademeGo = (id: string) => {
@@ -140,7 +154,7 @@ export default function App() {
             <span className="nav-label">{n.label}</span>
             <span className="nav-hint">{n.hint}</span>
           </span>
-          {needsAttention(n.id) && <span className="nav-flag" title="Dikkat gerektiriyor" aria-label="Dikkat gerektiriyor" />}
+          {needsAttention(n.id) && <span className="nav-flag" title={t('app.needsAttention')} aria-label={t('app.needsAttention')} />}
         </button>
       </li>
     );
@@ -148,27 +162,27 @@ export default function App() {
 
   return (
     <div className={`app ${collapsed ? 'sidebar-collapsed' : ''}`}>
-      <aside className="sidebar no-print" aria-label="Yan menü">
+      <aside className="sidebar no-print" aria-label={t('app.sidebarAria')}>
         <div className="brand">
           <Logo />
           <div className="brand-text">
             <span className="brand-name">KADEME</span>
-            <span className="brand-sub">Kademeli indirim analizi</span>
+            <span className="brand-sub">{t('app.brandSub')}</span>
           </div>
           <button
             className="sidebar-toggle"
             onClick={toggleSidebar}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Yan menüyü aç' : 'Yan menüyü kapat'}
-            title={`${collapsed ? 'Yan menüyü aç' : 'Yan menüyü kapat'} (Ctrl+B)`}
+            aria-label={collapsed ? t('app.openSidebar') : t('app.closeSidebar')}
+            title={`${collapsed ? t('app.openSidebar') : t('app.closeSidebar')} (Ctrl+B)`}
           >
             {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.8} aria-hidden="true" /> : <PanelLeftClose size={18} strokeWidth={1.8} aria-hidden="true" />}
           </button>
         </div>
-        <nav className="nav" aria-label="Ekranlar">
+        <nav className="nav" aria-label={t('app.navScreensAria')}>
           <ol>{NAV.map(navButton)}</ol>
         </nav>
-        <nav className="nav nav-bottom" aria-label="Ayarlar">
+        <nav className="nav nav-bottom" aria-label={t('app.navBottomAria')}>
           <ul>{NAV_BOTTOM.map(navButton)}</ul>
         </nav>
       </aside>
@@ -176,11 +190,11 @@ export default function App() {
       <div className={`main screen-${screen}`}>
         <header className="topbar no-print">
           <div className="topbar-title">
-            <h1>{TITLES[screen]}</h1>
+            <h1>{screenTitle(screen)}</h1>
           </div>
           <div className="topbar-right">
-            {!utilityScreen && s.stale && <span className="stale-note">Girdiler değişti</span>}
-            {!utilityScreen && !s.analysis && !s.stale && <span className="quiet-note">Henüz hesaplanmadı</span>}
+            {!utilityScreen && s.stale && <span className="stale-note">{t('app.inputsChanged')}</span>}
+            {!utilityScreen && !s.analysis && !s.stale && <span className="quiet-note">{t('app.notCalculated')}</span>}
             <ReportButton />
             <ExcelButton />
             {!utilityScreen && (
@@ -191,7 +205,7 @@ export default function App() {
                 }}
               >
                 <Calculator size={16} strokeWidth={1.9} aria-hidden="true" />
-                Hesapla
+                {t('app.calculate')}
               </button>
             )}
           </div>

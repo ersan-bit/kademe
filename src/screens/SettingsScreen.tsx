@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Database, Download, FileText, Palette, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
+import { Database, Download, FileText, Languages, Palette, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
 import { CurrencySelect, Segmented, UnitSelect } from '../components/Field';
 import { CUSTOM_UNIT_MAX } from '../engine/validate';
-import { fmt } from '../engine/format';
+import { decimalSep, fmt, type DecimalSep } from '../engine/format';
+import { getLocale, LANGUAGES, rich, t, type Lang } from '../i18n';
 import { backupFileName, saveBytes } from '../state/report';
 import { resetSettings, sanitizeSettings, updateSettings, useSettings, type SidebarStart } from '../state/settings';
-import { sanitizeScenarios, useStore, type Scenario } from '../state/store';
+import { convertDraftNumbers, sanitizeScenarios, useStore, type Scenario } from '../state/store';
 import { setTheme, useTheme } from '../state/theme';
 
 function SettingsGroup({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
@@ -44,8 +45,43 @@ interface Backup {
   app: 'KADEME';
   format: 1;
   exportedAt: string;
+  /** Senaryolardaki sayıların ondalık ayırıcısı (eski yedeklerde yok: Türkçe, virgül) */
+  decimal?: DecimalSep;
   scenarios: Scenario[];
   settings: unknown;
+}
+
+/** Dil seçimi: her dil kendi adıyla ve etkin dildeki adıyla gösterilir. */
+function LanguagePicker({ value, onChange }: { value: Lang; onChange: (l: Lang) => void }) {
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames([getLocale()], { type: 'language' });
+  } catch {
+    names = null;
+  }
+  return (
+    <div className="lang-grid" role="radiogroup" aria-label={t('settings.language')}>
+      {LANGUAGES.map((l) => {
+        const local = names?.of(l.code === 'zh' ? 'zh-Hans' : l.code);
+        return (
+          <button
+            type="button"
+            key={l.code}
+            role="radio"
+            aria-checked={value === l.code}
+            className={`lang-option${value === l.code ? ' on' : ''}`}
+            onClick={() => onChange(l.code)}
+            lang={l.code}
+          >
+            <span className="lang-native" dir={l.dir}>
+              {l.native}
+            </span>
+            {local && local !== l.native && <span className="lang-local">{local}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export function SettingsScreen() {
@@ -59,12 +95,12 @@ export function SettingsScreen() {
   const [confirmReset, setConfirmReset] = useState(0);
 
   const doBackup = async () => {
-    const data: Backup = { app: 'KADEME', format: 1, exportedAt: new Date().toISOString(), scenarios: store.scenarios, settings };
+    const data: Backup = { app: 'KADEME', format: 1, exportedAt: new Date().toISOString(), decimal: decimalSep(), scenarios: store.scenarios, settings };
     const bytes = new TextEncoder().encode(JSON.stringify(data, null, 2));
     const r = await saveBytes(backupFileName(), bytes, 'json');
-    if (r.ok && r.path) store.setNotice({ kind: 'ok', text: `Yedek kaydedildi: ${r.path}` });
-    else if (r.ok) store.setNotice({ kind: 'ok', text: 'Yedek dosyası indirildi.' });
-    else if (r.error) store.setNotice({ kind: 'error', text: `Yedek kaydedilemedi: ${r.error}` });
+    if (r.ok && r.path) store.setNotice({ kind: 'ok', text: t('settings.backupSaved', { path: r.path }) });
+    else if (r.ok) store.setNotice({ kind: 'ok', text: t('settings.backupDownloaded') });
+    else if (r.error) store.setNotice({ kind: 'error', text: t('settings.backupFailed', { error: r.error }) });
   };
 
   const onFile = async (file: File | undefined) => {
@@ -73,11 +109,15 @@ export function SettingsScreen() {
     if (!file) return;
     try {
       const raw = JSON.parse(await file.text()) as Partial<Backup>;
-      if (raw.app !== 'KADEME' || !Array.isArray(raw.scenarios)) throw new Error('Bu dosya bir KADEME yedeği değil.');
-      setPending({ scenarios: sanitizeScenarios(raw.scenarios), settings: raw.settings ?? null, fileName: file.name });
+      if (raw.app !== 'KADEME' || !Array.isArray(raw.scenarios)) throw new Error(t('settings.notBackup'));
+      // Yedekteki sayılar başka bir dilin biçimindeyse şimdiki dile çevrilir.
+      const from: DecimalSep = raw.decimal === '.' ? '.' : ',';
+      const to = decimalSep();
+      const list = sanitizeScenarios(raw.scenarios).map((sc) => ({ ...sc, draft: convertDraftNumbers(sc.draft, from, to) }));
+      setPending({ scenarios: list, settings: raw.settings ?? null, fileName: file.name });
       setWithSettings(raw.settings != null);
     } catch (e) {
-      setImportError(e instanceof SyntaxError ? 'Dosya okunamadı: geçerli bir JSON dosyası değil.' : String((e as Error).message ?? e));
+      setImportError(e instanceof SyntaxError ? t('settings.badJson') : String((e as Error).message ?? e));
     } finally {
       if (fileRef.current) fileRef.current.value = '';
     }
@@ -91,8 +131,10 @@ export function SettingsScreen() {
       kind: 'ok',
       text:
         mode === 'degistir'
-          ? `Senaryolar yedekteki ${r.added} senaryo ile değiştirildi.`
-          : `${r.added} senaryo eklendi${r.skipped ? `; ${r.skipped} senaryo zaten kayıtlı olduğu için atlandı` : ''}.`,
+          ? t('settings.replaced', { n: r.added })
+          : r.skipped
+            ? t('settings.addedSkipped', { n: r.added, skipped: r.skipped })
+            : t('settings.added', { n: r.added }),
     });
     setPending(null);
   };
@@ -100,60 +142,68 @@ export function SettingsScreen() {
   return (
     <div className="stack">
       <div className="form-sheet">
-        <SettingsGroup icon={<Palette size={18} strokeWidth={1.8} />} title="Görünüm ve menü" description="Programın görünümü ve yan menünün davranışı. Değişiklikler hemen uygulanır ve bu bilgisayarda saklanır.">
+        <SettingsGroup icon={<Languages size={18} strokeWidth={1.8} />} title={t('settings.languageTitle')} description={t('settings.languageDesc')}>
+          <div className="field">
+            <span className="field-label">{t('settings.language')}</span>
+            <LanguagePicker value={settings.language} onChange={(language) => updateSettings({ language })} />
+            <p className="field-hint">{t('settings.languageHint')}</p>
+          </div>
+        </SettingsGroup>
+
+        <SettingsGroup icon={<Palette size={18} strokeWidth={1.8} />} title={t('settings.appearanceTitle')} description={t('settings.appearanceDesc')}>
           <div className="grid-2">
             <div className="field">
-              <span className="field-label">Tema</span>
+              <span className="field-label">{t('settings.theme')}</span>
               <Segmented
-                label="Tema"
+                label={t('settings.theme')}
                 value={theme}
                 onChange={(v) => setTheme(v)}
                 options={[
-                  { value: 'light', label: 'Açık' },
-                  { value: 'dark', label: 'Koyu' },
+                  { value: 'light', label: t('settings.themeLight') },
+                  { value: 'dark', label: t('settings.themeDark') },
                 ]}
               />
-              <p className="field-hint">Raporlar her zaman açık temayla hazırlanır.</p>
+              <p className="field-hint">{t('settings.themeHint')}</p>
             </div>
             <div className="field">
-              <span className="field-label">Program açılışında yan menü</span>
+              <span className="field-label">{t('settings.sidebarStart')}</span>
               <Segmented<SidebarStart>
-                label="Program açılışında yan menü"
+                label={t('settings.sidebarStart')}
                 value={settings.sidebarStart}
                 onChange={(v) => updateSettings({ sidebarStart: v })}
                 options={[
-                  { value: 'son', label: 'Son bırakıldığı gibi' },
-                  { value: 'acik', label: 'Açık' },
-                  { value: 'kapali', label: 'Kapalı' },
+                  { value: 'son', label: t('settings.sidebarLast') },
+                  { value: 'acik', label: t('settings.sidebarOpen') },
+                  { value: 'kapali', label: t('settings.sidebarClosed') },
                 ]}
               />
-              <p className="field-hint">Menüyü istediğiniz an sol üstteki düğmeyle veya Ctrl+B ile açıp kapatabilirsiniz.</p>
+              <p className="field-hint">{t('settings.sidebarHint')}</p>
             </div>
           </div>
           <Toggle
             id="reduceMotion"
             checked={settings.reduceMotion}
             onChange={(v) => updateSettings({ reduceMotion: v })}
-            label="Animasyonları azalt"
-            hint="Yan menünün kayarak açılması gibi geçişler kapanır; ekran değişiklikleri anında olur."
+            label={t('settings.reduceMotion')}
+            hint={t('settings.reduceMotionHint')}
           />
         </SettingsGroup>
 
         <SettingsGroup
           icon={<SlidersHorizontal size={18} strokeWidth={1.8} />}
-          title="Yeni analiz varsayılanları"
-          description="“Yeni analiz” ile başlatılan her analizde seçili gelecek değerler. Açık olan analizi değiştirmez."
+          title={t('settings.defaultsTitle')}
+          description={t('settings.defaultsDesc')}
         >
           <div className="grid-2">
             <div className="field">
               <label className="field-label" htmlFor="defUnit">
-                Birim
+                {t('settings.unit')}
               </label>
               <UnitSelect id="defUnit" value={settings.defaultUnit} onChange={(v) => updateSettings({ defaultUnit: v })} />
             </div>
             <div className="field">
               <label className="field-label" htmlFor="defCur">
-                Para birimi
+                {t('settings.currency')}
               </label>
               <CurrencySelect id="defCur" value={settings.defaultCurrency} onChange={(v) => updateSettings({ defaultCurrency: v })} />
             </div>
@@ -162,14 +212,14 @@ export function SettingsScreen() {
             <div className="grid-2">
               <div className="field">
                 <label className="field-label" htmlFor="defCustomLabel">
-                  Özel birimin adı
+                  {t('settings.customUnitName')}
                 </label>
                 <div className="input-wrap">
                   <input
                     id="defCustomLabel"
                     value={settings.defaultCustomUnitLabel}
                     maxLength={CUSTOM_UNIT_MAX}
-                    placeholder="Örneğin bidon"
+                    placeholder={t('settings.customUnitPlaceholder')}
                     onChange={(e) => updateSettings({ defaultCustomUnitLabel: e.target.value })}
                   />
                 </div>
@@ -180,76 +230,76 @@ export function SettingsScreen() {
 
         <SettingsGroup
           icon={<FileText size={18} strokeWidth={1.8} />}
-          title="Rapor bilgileri"
-          description="PDF ve Excel raporlarının başlığında görünür. Boş bırakılan bilgi rapora yazılmaz."
+          title={t('settings.reportTitle')}
+          description={t('settings.reportDesc')}
         >
           <div className="grid-2">
             <div className="field">
               <label className="field-label" htmlFor="preparedBy">
-                Hazırlayan
+                {t('settings.preparedBy')}
               </label>
               <div className="input-wrap">
-                <input id="preparedBy" value={settings.preparedBy} maxLength={120} placeholder="Ad Soyad" onChange={(e) => updateSettings({ preparedBy: e.target.value })} />
+                <input id="preparedBy" value={settings.preparedBy} maxLength={120} placeholder={t('settings.preparedByPlaceholder')} onChange={(e) => updateSettings({ preparedBy: e.target.value })} />
               </div>
             </div>
             <div className="field">
               <label className="field-label" htmlFor="organization">
-                Kurum / ders
+                {t('settings.organization')}
               </label>
               <div className="input-wrap">
                 <input
                   id="organization"
                   value={settings.organization}
                   maxLength={120}
-                  placeholder="Örneğin Üretim Planlama dersi"
+                  placeholder={t('settings.organizationPlaceholder')}
                   onChange={(e) => updateSettings({ organization: e.target.value })}
                 />
               </div>
             </div>
           </div>
           <div className="field">
-            <span className="field-label">Para tutarlarının ondalık hanesi</span>
+            <span className="field-label">{t('settings.moneyDigits')}</span>
             <Segmented
-              label="Para tutarlarının ondalık hanesi"
+              label={t('settings.moneyDigits')}
               value={String(settings.moneyDigits) as '0' | '2'}
               onChange={(v) => updateSettings({ moneyDigits: v === '0' ? 0 : 2 })}
               options={[
-                { value: '2', label: `2 hane (${fmt(1234.5, 2, 2)})` },
-                { value: '0', label: `Tam sayı (${fmt(1234.5, 0, 0)})` },
+                { value: '2', label: t('settings.digits2', { example: fmt(1234.5, 2, 2) }) },
+                { value: '0', label: t('settings.digits0', { example: fmt(1234.5, 0, 0) }) },
               ]}
             />
-            <p className="field-hint">Ekranlarda, PDF ve Excel raporlarında para tutarlarının gösterimini değiştirir. Hesaplar her zaman tam hassasiyetle yapılır; birim fiyatlar etkilenmez.</p>
+            <p className="field-hint">{t('settings.moneyDigitsHint')}</p>
           </div>
         </SettingsGroup>
 
         <SettingsGroup
           icon={<Database size={18} strokeWidth={1.8} />}
-          title="Veri yönetimi"
-          description="Kayıtlı senaryolar ve ayarlar yalnız bu bilgisayarda tutulur. Başka bir bilgisayara taşımak veya güvenceye almak için yedek alın."
+          title={t('settings.dataTitle')}
+          description={t('settings.dataDesc')}
         >
           <div className="data-actions">
             <div className="data-action">
               <div>
-                <h3>Yedekle</h3>
+                <h3>{t('settings.backup')}</h3>
                 <p className="field-hint">
-                  {store.scenarios.length} kayıtlı senaryo ve ayarlar tek bir dosyaya (.json) kaydedilir.
+                  {t('settings.backupHint', { n: store.scenarios.length })}
                 </p>
               </div>
               <button className="btn btn-secondary" onClick={doBackup}>
                 <Download size={16} strokeWidth={1.9} aria-hidden="true" />
-                Yedek dosyası oluştur
+                {t('settings.backupButton')}
               </button>
             </div>
 
             <div className="data-action">
               <div>
-                <h3>Yedekten geri yükle</h3>
-                <p className="field-hint">Daha önce KADEME ile alınmış bir yedek dosyasını seçin. Yüklemeden önce nasıl yükleneceğini soracağız.</p>
+                <h3>{t('settings.restore')}</h3>
+                <p className="field-hint">{t('settings.restoreHint')}</p>
               </div>
               <input ref={fileRef} type="file" accept=".json,application/json" className="sr-only" id="backupFile" onChange={(e) => onFile(e.target.files?.[0])} />
               <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}>
                 <Upload size={16} strokeWidth={1.9} aria-hidden="true" />
-                Yedek dosyası seç
+                {t('settings.restoreButton')}
               </button>
             </div>
             {importError && (
@@ -258,48 +308,48 @@ export function SettingsScreen() {
               </p>
             )}
             {pending && (
-              <div className="import-confirm" role="group" aria-label="Geri yükleme seçenekleri">
+              <div className="import-confirm" role="group" aria-label={t('settings.restoreOptions')}>
                 <p>
-                  <strong>{pending.fileName}</strong>: {pending.scenarios.length} senaryo bulundu. Nasıl yüklensin?
+                  {rich('settings.restoreFound', { file: <strong>{pending.fileName}</strong>, n: pending.scenarios.length })}
                 </p>
                 {pending.settings != null && (
                   <label className="check">
                     <input type="checkbox" checked={withSettings} onChange={(e) => setWithSettings(e.target.checked)} />
-                    Yedekteki ayarları da yükle
+                    {t('settings.restoreWithSettings')}
                   </label>
                 )}
                 <div className="btn-row">
                   <button className="btn btn-sm btn-primary" onClick={() => doImport('ekle')}>
-                    Mevcut senaryolara ekle
+                    {t('settings.restoreAdd')}
                   </button>
                   <button className="btn btn-sm btn-danger-outline" onClick={() => doImport('degistir')}>
-                    Mevcut senaryoların yerine koy
+                    {t('settings.restoreReplace')}
                   </button>
                   <button className="btn btn-sm btn-ghost" onClick={() => setPending(null)}>
-                    Vazgeç
+                    {t('settings.cancel')}
                   </button>
                 </div>
-                <p className="field-hint">“Ekle”: aynı kimlikli senaryolar atlanır, diğerleri eklenir. “Yerine koy”: şu anki kayıtlı senaryolar silinip yedektekiler yüklenir.</p>
+                <p className="field-hint">{t('settings.restoreModesHint')}</p>
               </div>
             )}
 
             <div className="data-action danger-zone">
               <div>
-                <h3>Bütün verileri sıfırla</h3>
-                <p className="field-hint">Kayıtlı senaryolar, çalışılan analiz, ayarlar ve tema silinir; program ilk kurulduğu haline döner. Önce yedek almanızı öneririz.</p>
+                <h3>{t('settings.resetTitle')}</h3>
+                <p className="field-hint">{t('settings.resetHint')}</p>
               </div>
               {confirmReset === 0 ? (
                 <button className="btn btn-danger-outline" onClick={() => setConfirmReset(1)}>
                   <RotateCcw size={16} strokeWidth={1.9} aria-hidden="true" />
-                  Sıfırla…
+                  {t('settings.resetButton')}
                 </button>
               ) : (
                 <div className="btn-row">
                   <button className="btn btn-danger" onClick={() => store.resetAll()}>
-                    Evet, her şeyi sil
+                    {t('settings.resetConfirm')}
                   </button>
                   <button className="btn btn-ghost" onClick={() => setConfirmReset(0)}>
-                    Vazgeç
+                    {t('settings.cancel')}
                   </button>
                 </div>
               )}
@@ -313,12 +363,12 @@ export function SettingsScreen() {
           className="btn btn-ghost"
           onClick={() => {
             resetSettings();
-            store.setNotice({ kind: 'info', text: 'Ayarlar varsayılana döndü. Tema ve kayıtlı senaryolar değişmedi.' });
+            store.setNotice({ kind: 'info', text: t('settings.defaultsRestored') });
           }}
         >
-          Ayarları varsayılana döndür
+          {t('settings.restoreDefaults')}
         </button>
-        <span className="muted small">Ayarlar otomatik kaydedilir.</span>
+        <span className="muted small">{t('settings.autoSaved')}</span>
       </div>
     </div>
   );

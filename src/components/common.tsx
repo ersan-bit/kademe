@@ -4,6 +4,7 @@ import { CURRENCY_LABEL } from '../engine/types';
 import { allocation } from '../engine/engine';
 import { fmt, fmtPrice, getMoneyDigits } from '../engine/format';
 import type { AnalysisDraft } from '../engine/validate';
+import { rich, t } from '../i18n';
 
 /** KADEME logosu (şeffaf zeminli): program içinde ve PDF raporunda kullanılır */
 export function Logo({ size = 30 }: { size?: number }) {
@@ -32,9 +33,9 @@ export const unitL = (p: { unitLabel: string }) => p.unitLabel;
 /** Q miktarını biçimlendirir: sayılabilir birimde tam sayı, ondalıklı birimde en çok 3 hane */
 export const fmtQ = (p: Params, q: number) => fmt(q, 0, p.decimals);
 
-export function rangeText(p: Params | { decimals: number }, t: Tier): string {
+export function rangeText(p: Params | { decimals: number }, tier: Tier): string {
   const d = p.decimals;
-  return t.upper === null ? `${fmt(t.lower, 0, d)} üzeri` : `${fmt(t.lower, 0, d)} – ${fmt(t.upper, 0, d)}`;
+  return tier.upper === null ? t('common.rangeAbove', { lower: fmt(tier.lower, 0, d) }) : `${fmt(tier.lower, 0, d)} – ${fmt(tier.upper, 0, d)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -85,9 +86,9 @@ export const isEnb = (p: Basis) => p.stockBasis === 'enb';
 /** Stok düzeyinin sembolü: \bar I veya I_{enb} */
 export const stockSym = (p: Basis) => (isEnb(p) ? 'I_{enb}' : '\\bar I');
 /** Stok düzeyinin adı */
-export const stockName = (p: Basis) => (isEnb(p) ? 'En büyük stok' : 'Ortalama stok');
+export const stockName = (p: Basis) => (isEnb(p) ? t('common.stockEnb') : t('common.stockAvg'));
 /** Yöntemin adı (düz metin) */
-export const basisText = (p: Basis) => (isEnb(p) ? 'en büyük stok (I_enb) üzerinden' : 'ortalama stok (Ī) üzerinden');
+export const basisText = (p: Basis) => (isEnb(p) ? t('common.basisEnb') : t('common.basisAvg'));
 /** Stok düzeyinin tanımı: \bar I = Q/2 veya I_{enb} = Q */
 export const texStockLevel = (p: Basis, q = 'Q') => (isEnb(p) ? `I_{enb} = ${q}` : `\\bar I = \\dfrac{${q}}{2}`);
 /** Yıllık stok bulundurma maliyeti: h(Q)Ī = iV(Q)/2 veya h(Q)I_enb = iV(Q) */
@@ -98,10 +99,10 @@ export const texHoldingShort = (p: Basis, V = 'V(Q)') => (isEnb(p) ? `i\\,${V}` 
 /** Yıllık maliyetin dört bağımsız kalemi (hiçbir gider iki kez toplanmaz) */
 export function costItems(p: Basis): { key: 'ordering' | 'extraLot' | 'purchase' | 'holding'; label: string; tex: string }[] {
   return [
-    { key: 'ordering', label: 'Sipariş verme maliyeti', tex: '\\dfrac{A_1 D}{Q}' },
-    { key: 'extraLot', label: 'İlave parti maliyeti', tex: '\\dfrac{A_2 D}{Q}' },
-    { key: 'purchase', label: 'Satın alma maliyeti', tex: '\\dfrac{D\\,V(Q)}{Q}' },
-    { key: 'holding', label: 'Stok bulundurma maliyeti', tex: texHolding(p) },
+    { key: 'ordering', label: t('common.costOrdering'), tex: '\\dfrac{A_1 D}{Q}' },
+    { key: 'extraLot', label: t('common.costExtraLot'), tex: '\\dfrac{A_2 D}{Q}' },
+    { key: 'purchase', label: t('common.costPurchase'), tex: '\\dfrac{D\\,V(Q)}{Q}' },
+    { key: 'holding', label: t('common.costHolding'), tex: texHolding(p) },
   ];
 }
 
@@ -142,7 +143,11 @@ export function AllocationList({ params, Q }: { params: Params; Q: number }) {
     <span className="alloc-list">
       {rows.map((r) => (
         <span key={r.tier.j} className="alloc-item">
-          <span className="alloc-j">{r.tier.j}. aralık:</span> {fmtQ(params, r.qty)} {u} × {fmtPrice(r.tier.price)} {c}
+          {rich(
+            'common.allocItem',
+            { j: r.tier.j, qty: fmtQ(params, r.qty), unit: u, price: fmtPrice(r.tier.price), cur: c },
+            { tier: (ch) => <span className="alloc-j">{ch}</span> },
+          )}
         </span>
       ))}
     </span>
@@ -150,7 +155,7 @@ export function AllocationList({ params, Q }: { params: Params; Q: number }) {
 }
 
 export function draftTitle(d: AnalysisDraft): string {
-  return d.productName || 'Adsız ürün';
+  return d.productName || t('common.untitledProduct');
 }
 
 export function Section({

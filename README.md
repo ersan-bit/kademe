@@ -1,6 +1,6 @@
 # KADEME | Kademeli İndirim Analizi
 
-KADEME, Türkçe bir web ve masaüstü uygulamasıdır. Tedarikçinin **kademeli (artımlı) fiyat teklifini** değerlendiren satın alma ve stok planlama uzmanının şu sorusunu yanıtlar:
+KADEME, 15 dilde kullanılabilen bir web ve masaüstü uygulamasıdır. Tedarikçinin **kademeli (artımlı) fiyat teklifini** değerlendiren satın alma ve stok planlama uzmanının şu sorusunu yanıtlar:
 
 > Yıllık ortalama toplam maliyeti en aza indirmek için her siparişte kaç birim alınmalı?
 
@@ -10,7 +10,7 @@ Uygulama React, TypeScript ve Vite ile yazılmıştır. Grafikler Recharts ile, 
 
 **[KADEME'nin son sürümünü indirin](https://github.com/ersan-bit/kademe/releases/latest)**
 
-1. Sayfanın altındaki **Assets** bölümünde `KADEME-1.4.1-tasinabilir.exe` dosyasına tıklayıp indirin.
+1. Sayfanın altındaki **Assets** bölümünde `KADEME-1.5.0-tasinabilir.exe` dosyasına tıklayıp indirin.
 2. İnen dosyaya çift tıklayın.
 3. Mavi "Windows bilgisayarınızı korudu" uyarısı çıkarsa **Ek bilgi**, ardından **Yine de çalıştır** seçeneğine tıklayın.
 
@@ -34,10 +34,16 @@ npm run icon       # build/icon.png simgesini logodan yeniden üretir
 
 `release/` klasöründe iki dosya oluşur:
 
-- `KADEME-1.4.1-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
-- `KADEME-1.4.1-kurulum.exe`: Türkçe kurulum sihirbazıdır, masaüstü ve Başlat menüsü kısayolu oluşturur.
+- `KADEME-1.5.0-tasinabilir.exe`: kurulum gerektirmez, çift tıklayınca açılır.
+- `KADEME-1.5.0-kurulum.exe`: Türkçe kurulum sihirbazıdır, masaüstü ve Başlat menüsü kısayolu oluşturur.
 
 Program internet bağlantısı istemez. Senaryolar ve ayarlar kullanıcının `%APPDATA%\KADEME` klasöründe saklanır. Sağ üstteki **PDF rapor** düğmesi (Ctrl+S) analiz raporunu PDF olarak, **Excel rapor** düğmesi (Ctrl+E) canlı formüllü çalışma kitabını `.xlsx` olarak kaydeder. Tema Ayarlar ekranından ya da Görünüm menüsünden seçilir. Kullanım kılavuzu F1 tuşuyla veya Yardım menüsünden açılır. Dosyalar imzasız olduğundan ilk açılışta Windows SmartScreen uyarı gösterebilir. Bu durumda "Ek bilgi → Yine de çalıştır" seçilir.
+
+## Diller
+
+Program dili **Ayarlar > Dil** bölümünden seçilir: Türkçe, İngilizce, Çince (basitleştirilmiş), Hintçe, İspanyolca, Fransızca, Arapça, Bengalce, Portekizce, Rusça, Urduca, Endonezce, Almanca, Japonca ve Korece. Seçim ekranlara, PDF ve Excel raporlarına, uyarılara ve masaüstü menülerine hemen uygulanır. Sayılar seçilen dilin biçimiyle gösterilir ve yazılır (Türkçe `1.234,5`, İngilizce `1,234.5`); dil değişince girilmiş değerler ve kayıtlı senaryolar yeni biçime çevrilir. Ekran düzeni Arapça ve Urducada da soldan sağadır.
+
+Metinler `src/i18n/locales/<dil>/` klasörlerindedir; kaynak dil Türkçedir (`src/i18n/locales/tr/`). Yeni bir metin eklenirken anahtar bütün dillere eklenmelidir: `src/i18n/i18n.test.ts` her dilin Türkçe ile aynı anahtarlara, değişkenlere ve etiketlere sahip olduğunu denetler.
 
 Node.js 20 veya üzeri önerilir. `dist/` klasörü göreli yollarla derlenir ve herhangi bir statik sunucudan yayınlanabilir.
 

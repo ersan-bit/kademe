@@ -3,10 +3,11 @@ import { FilePlus2, TriangleAlert } from 'lucide-react';
 import { tx } from '../components/common';
 import { CurrencySelect, Field, UnitSelect } from '../components/Field';
 import { Tex } from '../components/Tex';
-import { parseTrNumber } from '../engine/format';
+import { fmt, parseNumber } from '../engine/format';
 import type { StockBasis } from '../engine/types';
 import { CUSTOM_UNIT_MAX, draftCurrencyLabel, draftInteger, draftUnitLabel, type AnalysisDraft, type FieldKey } from '../engine/validate';
 import { useStore } from '../state/store';
+import { rich, t } from '../i18n';
 
 function FormSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
   return (
@@ -20,32 +21,23 @@ function FormSection({ title, description, children }: { title: string; descript
   );
 }
 
-const STOCK_BASIS_OPTIONS: { value: StockBasis; label: ReactNode; detail: ReactNode }[] = [
+/** Seçenekler çizim anında kurulur (metinler etkin dilde olsun diye). */
+const stockBasisOptions = (): { value: StockBasis; label: ReactNode; detail: ReactNode }[] => [
   {
     value: 'ortalama',
-    label: (
-      <>
-        Ortalama stok (<Tex math="\bar I" />) üzerinden
-      </>
-    ),
-    detail: (
-      <>
-        <Tex math="\bar I = \tfrac{Q}{2}" />, yıllık stok bulundurma maliyeti <Tex math="h(Q)\,\bar I = \tfrac{i\,V(Q)}{2}" />
-      </>
-    ),
+    label: rich('analysis.stockAvgLabel', { sym: <Tex math="\bar I" /> }),
+    detail: rich('analysis.stockDetail', {
+      level: <Tex math="\bar I = \tfrac{Q}{2}" />,
+      cost: <Tex math="h(Q)\,\bar I = \tfrac{i\,V(Q)}{2}" />,
+    }),
   },
   {
     value: 'enb',
-    label: (
-      <>
-        En büyük stok (<Tex math="I_{enb}" />) üzerinden
-      </>
-    ),
-    detail: (
-      <>
-        <Tex math="I_{enb} = Q" />, yıllık stok bulundurma maliyeti <Tex math="h(Q)\,I_{enb} = i\,V(Q)" />
-      </>
-    ),
+    label: rich('analysis.stockMaxLabel', { sym: <Tex math="I_{enb}" /> }),
+    detail: rich('analysis.stockDetail', {
+      level: <Tex math="I_{enb} = Q" />,
+      cost: <Tex math="h(Q)\,I_{enb} = i\,V(Q)" />,
+    }),
   },
 ];
 
@@ -54,10 +46,10 @@ function StockBasisChoice({ value, onChange }: { value: StockBasis; onChange: (v
   return (
     <div className="field stock-basis">
       <span className="field-label" id="stockBasisLabel">
-        İşletme stok maliyetlerini nasıl hesaplıyor?
+        {t('analysis.stockBasisQuestion')}
       </span>
       <div className="choice-cards" role="radiogroup" aria-labelledby="stockBasisLabel">
-        {STOCK_BASIS_OPTIONS.map((o) => (
+        {stockBasisOptions().map((o) => (
           <button
             type="button"
             key={o.value}
@@ -74,7 +66,7 @@ function StockBasisChoice({ value, onChange }: { value: StockBasis; onChange: (v
           </button>
         ))}
       </div>
-      <p className="field-hint">Program hesabı seçilen stok düzeyine göre yapar; formüller, çözüm adımları, grafikler ve raporlar bu seçimi izler.</p>
+      <p className="field-hint">{t('analysis.stockBasisHint')}</p>
     </div>
   );
 }
@@ -92,15 +84,15 @@ export function AnalysisScreen() {
     return e && (showErrors || draft[k].trim() !== '') ? e : undefined;
   };
 
-  const iNum = parseTrNumber(draft.i);
+  const iNum = parseNumber(draft.i);
   const iValid = iNum !== null && !Number.isNaN(iNum) && iNum > 0;
 
   return (
     <div className="stack">
       <div className="new-analysis-bar">
         {confirmNew ? (
-          <div className="confirm-inline" role="group" aria-label="Yeni analiz onayı">
-            <span>Bu ekrandaki ve fiyat kademelerindeki girdiler temizlenecek. Kayıtlı senaryolar etkilenmez.</span>
+          <div className="confirm-inline" role="group" aria-label={t('analysis.newConfirmAria')}>
+            <span>{t('analysis.newConfirmText')}</span>
             <button
               className="btn btn-sm btn-danger"
               onClick={() => {
@@ -108,117 +100,119 @@ export function AnalysisScreen() {
                 setConfirmNew(false);
               }}
             >
-              Evet, yeni analiz başlat
+              {t('analysis.newConfirmYes')}
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setConfirmNew(false)}>
-              Vazgeç
+              {t('analysis.cancel')}
             </button>
           </div>
         ) : (
-          <button className="btn btn-sm btn-secondary" onClick={() => setConfirmNew(true)} title="Girdileri temizleyip Ayarlar’daki varsayılanlarla yeni analiz başlatır">
+          <button className="btn btn-sm btn-secondary" onClick={() => setConfirmNew(true)} title={t('analysis.newAnalysisTitle')}>
             <FilePlus2 size={15} strokeWidth={1.9} aria-hidden="true" />
-            Yeni analiz
+            {t('analysis.newAnalysis')}
           </button>
         )}
       </div>
       <div className="form-sheet">
-        <FormSection title="Ürün" description="Analizin hangi hammadde veya parça için yapıldığı. Ad ve kod raporlarda ve senaryo listesinde görünür.">
+        <FormSection title={t('analysis.productTitle')} description={t('analysis.productDesc')}>
           <div className="grid-2">
-            <Field id="productName" label="Ürün adı" numeric={false} value={draft.productName} onChange={(v) => set('productName', v)} placeholder="Örneğin montaj parçası" />
-            <Field id="productCode" label="Ürün kodu" numeric={false} value={draft.productCode} onChange={(v) => set('productCode', v)} placeholder="Örneğin MNT-007" />
+            <Field id="productName" label={t('analysis.productName')} numeric={false} value={draft.productName} onChange={(v) => set('productName', v)} placeholder={t('analysis.productNamePh')} />
+            <Field id="productCode" label={t('analysis.productCode')} numeric={false} value={draft.productCode} onChange={(v) => set('productCode', v)} placeholder={t('analysis.productCodePh')} />
           </div>
           <div className="grid-2">
             <div className="field">
               <label className="field-label" htmlFor="unitSel">
-                Birim
+                {t('analysis.unit')}
               </label>
               <UnitSelect id="unitSel" value={draft.unit} onChange={(v) => set('unit', v)} />
               <p className="field-hint">
                 {draft.unit === 'ozel'
-                  ? 'Birimin adını aşağıya yazın. Sipariş miktarı ve kademe sınırları tam sayı olur.'
+                  ? t('analysis.unitHintCustom')
                   : integer
-                    ? `Sayılabilir birim: sipariş miktarı ve kademe sınırları tam sayı ${unit} olur.`
-                    : `Ölçülebilir birim: sipariş miktarı ve kademe sınırları ondalıklı olabilir.`}
+                    ? t('analysis.unitHintCountable', { unit })
+                    : t('analysis.unitHintMeasurable')}
               </p>
             </div>
             <div className="field">
               <label className="field-label" htmlFor="curSel">
-                Para birimi
+                {t('analysis.currency')}
               </label>
               <CurrencySelect id="curSel" value={draft.currency} onChange={(v) => set('currency', v)} />
-              <p className="field-hint">Bütün maliyet ve fiyatlar bu para biriminde girilir.</p>
+              <p className="field-hint">{t('analysis.currencyHint')}</p>
             </div>
           </div>
           {draft.unit === 'ozel' && (
             <div className="grid-2">
               <Field
                 id="customUnitLabel"
-                label="Özel birimin adı"
+                label={t('analysis.customUnitName')}
                 numeric={false}
                 value={draft.customUnitLabel}
                 onChange={(v) => set('customUnitLabel', v.slice(0, CUSTOM_UNIT_MAX))}
                 error={err('customUnitLabel')}
-                placeholder="Örneğin bidon"
-                hint={`Raporlarda ve tablolarda bu ad kullanılır (en çok ${CUSTOM_UNIT_MAX} karakter).`}
+                placeholder={t('analysis.customUnitPh')}
+                hint={t('analysis.customUnitHint', { max: CUSTOM_UNIT_MAX })}
               />
             </div>
           )}
         </FormSection>
 
         <FormSection
-          title="Talep ve maliyetler"
-          description="Talep yıl boyunca sabit hızla oluşur, her sipariş tek seferde teslim alınır ve stoksuz kalmaya izin verilmez."
+          title={t('analysis.demandTitle')}
+          description={t('analysis.demandDesc')}
         >
           <div className="grid-2">
             <Field
               id="D"
               symbol="D"
-              label="Yıllık gereksinim"
-              unit={`${unit}/yıl`}
+              label={t('analysis.annualDemand')}
+              unit={t('analysis.unitPerYear', { unit })}
               value={draft.D}
               onChange={(v) => set('D', v)}
               error={err('D')}
-              hint="Bir yılda kullanılacak toplam miktar."
-              placeholder="300.000"
+              hint={t('analysis.annualDemandHint')}
+              placeholder={fmt(300000, 0, 0)}
             />
             <Field
               id="A1"
               symbol="A_1"
-              label="Sipariş verme maliyeti"
-              unit={`${cur}/sipariş`}
+              label={t('analysis.orderCost')}
+              unit={t('analysis.curPerOrder', { cur })}
               value={draft.A1}
               onChange={(v) => set('A1', v)}
               error={err('A1')}
-              hint="Her sipariş için ödenen sabit tutar."
+              hint={t('analysis.orderCostHint')}
               placeholder="80"
             />
             <Field
               id="A2"
               symbol="A_2"
-              label="İlave parti maliyeti"
-              unit={`${cur}/sipariş`}
+              label={t('analysis.extraCost')}
+              unit={t('analysis.curPerOrder', { cur })}
               value={draft.A2}
               onChange={(v) => set('A2', v)}
               error={err('A2')}
-              hint="Teslim alma, kalite kontrol gibi siparişe bağlı ek tutar. Yoksa 0 bırakın."
+              hint={t('analysis.extraCostHint')}
             />
             <Field
               id="i"
               symbol="i"
-              label="Yıllık stok bulundurma maliyeti oranı"
+              label={t('analysis.holdingRate')}
               prefix="%"
-              unit="yıllık"
+              unit={t('analysis.annual')}
               value={draft.i}
               onChange={(v) => set('i', v)}
               error={err('i')}
               placeholder="20"
               hint={
                 <>
-                  Sermaye (bağlanan paranın faizi), depolama, sigorta, eskime ve diğer stok bulundurma maliyetlerinin tamamını kapsar; malın değerine yıllık uygulanır.
+                  {t('analysis.holdingRateHint')}
                   {iValid && (
                     <>
                       {' '}
-                      Hesapta ondalığa çevrilir: <Tex math={`i = \\tfrac{${tx(iNum as number, 0, 4)}}{100} = ${tx((iNum as number) / 100, 0, 6)}`} />
+                      {rich('analysis.holdingRateDecimal', {
+                        formula: <Tex math={`i = \\tfrac{${tx(iNum as number, 0, 4)}}{100} = ${tx((iNum as number) / 100, 0, 6)}`} />,
+                      })}
                     </>
                   )}
                 </>
@@ -230,46 +224,41 @@ export function AnalysisScreen() {
             <div className="banner warn" role="status">
               <TriangleAlert size={18} strokeWidth={2} aria-hidden="true" />
               <p>
-                Bu kayıtta eski sürümde girilmiş birim depolama maliyeti (h = {draft.legacyH}) vardı. h artık ayrı bir girdi olmadığı için kaldırıldı; sonuç yalnız{' '}
-                <Tex math="i" /> ile hesaplandı. Depolama maliyeti <Tex math="i" /> oranının içinde yer almalıdır.
+                {rich('analysis.legacyH', { h: draft.legacyH, i: <Tex math="i" /> })}
               </p>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => set('legacyH', '')}>
-                Anladım
+                {t('analysis.legacyOk')}
               </button>
             </div>
           )}
         </FormSection>
 
         <FormSection
-          title="Teslim süresi ve çalışma günleri"
-          description="Yeniden sipariş noktası (R) ve siparişler arası süre için. Teslim süresi boş bırakılırsa sipariş miktarı yine hesaplanır, yalnız R hesaplanmaz."
+          title={t('analysis.leadTitle')}
+          description={t('analysis.leadDesc')}
         >
           <div className="grid-2">
             <Field
               id="L"
               symbol="L"
-              label="Teslim süresi"
-              unit="gün"
+              label={t('analysis.leadTime')}
+              unit={t('analysis.days')}
               value={draft.L}
               onChange={(v) => set('L', v)}
               error={err('L')}
-              placeholder="İsteğe bağlı"
-              hint="Siparişin verilmesinden malın teslim alınmasına kadar geçen süre."
+              placeholder={t('analysis.optional')}
+              hint={t('analysis.leadTimeHint')}
             />
             <Field
               id="G"
               symbol="G"
-              label="Yıllık çalışma günü"
-              unit="gün/yıl"
+              label={t('analysis.workDays')}
+              unit={t('analysis.daysPerYear')}
               value={draft.G}
               onChange={(v) => set('G', v)}
               error={err('G')}
               placeholder="365"
-              hint={
-                <>
-                  Talebin oluştuğu gün sayısı (ör. 365, 300 veya 250). Günlük talep <Tex math="d = D/G" />, yeniden sipariş noktası <Tex math="R = D\,L/G" /> olur.
-                </>
-              }
+              hint={rich('analysis.workDaysHint', { d: <Tex math="d = D/G" />, r: <Tex math="R = D\,L/G" /> })}
             />
           </div>
         </FormSection>
@@ -278,7 +267,7 @@ export function AnalysisScreen() {
       <div className="screen-actions">
         <span />
         <button className="btn btn-secondary" onClick={() => go('kademeler')}>
-          Fiyat kademelerine geç
+          {t('analysis.goTiers')}
         </button>
       </div>
     </div>

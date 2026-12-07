@@ -1,0 +1,28 @@
+// reorderView — Portuguese (Brazil)
+export default {
+  texUnitPerDay: '{unit}/dia',
+  texDays: 'dias',
+  sentenceSimple: 'Um novo pedido é feito quando o estoque disponível chega a {qty} {unit}; o lote chega {lead} dias depois, no momento em que o estoque acaba.',
+  sentenceInTransit:
+    'Como o prazo de entrega ({lead} dias) é maior que o intervalo entre pedidos ({cycle} dias), há {n, plural, one {# pedido} other {# pedidos}} a caminho no momento em que o pedido é emitido. Um novo pedido é feito quando a posição de estoque (disponível + a caminho) chega a {qty} {unit}, ou seja, quando o estoque disponível chega a {onHand} {unit}.',
+  cycleTime: 'Intervalo entre pedidos',
+  days: '{n} dias',
+  yearDays: 'Dias de trabalho por ano',
+  daysPerYear: '{n} dias/ano',
+  leadTime: 'Prazo de entrega',
+  reorderPoint: 'Ponto de reposição',
+  stockPosition: '{qty} {unit} (posição de estoque)',
+  inTransit: 'Pedidos a caminho no momento do pedido',
+  onHandAtOrder: 'Estoque disponível no momento do pedido',
+  noLeadTime: 'Prazo de entrega não informado',
+  chartTitle: 'Nível de estoque',
+  captionFullYear: 'Um ano (G = {days} dias), {cycles} ciclos de pedido',
+  captionPartial: 'Como há {orders} pedidos por ano, são mostrados os primeiros {cycles} ciclos de pedido',
+  captionBasisEnb: 'o custo de manutenção de estoque é calculado com base no estoque máximo (I_enb = Q*)',
+  captionBasisAvg: 'o custo de manutenção de estoque é calculado com base no estoque médio (Ī = Q*/2)',
+  captionDots: 'os pontos são os momentos de emissão dos pedidos',
+  captionSep: '; ',
+  axisTime: 'Tempo, dias',
+  axisStock: 'Estoque, {unit}',
+  noLeadTimeNote: 'Se você informar o prazo de entrega (L) na tela Criar análise, o ponto de reposição será calculado e os momentos dos pedidos serão mostrados no gráfico.',
+};

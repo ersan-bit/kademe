@@ -1,9 +1,10 @@
 // Kullanıcı taslağını (metin alanları) doğrular ve ModelInput'a çevirir.
 
 import type { Currency, ModelInput, StockBasis, TierInput, Unit } from './types';
-import { CURRENCY_LABEL, unitDef } from './types';
+import { CURRENCY_LABEL, genericUnitLabel, unitDef } from './types';
 import { isWhole } from './engine';
-import { fmt, parseTrNumber } from './format';
+import { fmt, parseNumber } from './format';
+import { t } from '../i18n';
 
 export interface TierDraft {
   id: string;
@@ -92,11 +93,11 @@ export function normalizeDraft(raw: unknown): AnalysisDraft {
   const unit = d.unit === 'ozel' || unitDef(String(d.unit)) ? (d.unit as Unit) : base.unit;
   const currency = d.currency && d.currency in CURRENCY_LABEL ? d.currency : base.currency;
   const tiers = Array.isArray(d.tiers)
-    ? d.tiers.map((t) => ({
-        id: str(t?.id, newTierId()),
-        upper: str(t?.upper, ''),
-        unlimited: !!t?.unlimited,
-        price: str(t?.price, ''),
+    ? d.tiers.map((tr) => ({
+        id: str(tr?.id, newTierId()),
+        upper: str(tr?.upper, ''),
+        unlimited: !!tr?.unlimited,
+        price: str(tr?.price, ''),
       }))
     : base.tiers;
   return {
@@ -123,16 +124,21 @@ export function normalizeDraft(raw: unknown): AnalysisDraft {
  */
 function legacyHText(d: { h?: unknown; hPeriod?: unknown; customUnitLabel?: unknown }, unit: Unit, currency: Currency): string {
   if (typeof d.h !== 'string') return '';
-  const v = parseTrNumber(d.h);
+  // Eski kayıtlar yalnız Türkçe sürümde yazıldığından değer Türkçe biçimde okunur.
+  const v = parseNumber(d.h, ',');
   if (v === null || Number.isNaN(v) || !(v > 0)) return '';
   const unitLabel = draftUnitLabel({ unit, customUnitLabel: typeof d.customUnitLabel === 'string' ? d.customUnitLabel : '' });
-  return `${d.h.trim()} ${CURRENCY_LABEL[currency]}/${unitLabel}/${d.hPeriod === 'aylik' ? 'ay' : 'yıl'}`;
+  return t(d.hPeriod === 'aylik' ? 'validate.legacyHMonthly' : 'validate.legacyHYearly', {
+    value: d.h.trim(),
+    cur: CURRENCY_LABEL[currency],
+    unit: unitLabel,
+  });
 }
 
-/** Taslağın birim adı (özel birimde kullanıcının yazdığı ad; boşsa "birim") */
+/** Taslağın birim adı (özel birimde kullanıcının yazdığı ad; boşsa genel ad, Türkçede "birim") */
 export function draftUnitLabel(d: Pick<AnalysisDraft, 'unit' | 'customUnitLabel'>): string {
-  if (d.unit === 'ozel') return d.customUnitLabel.trim() || 'birim';
-  return unitDef(d.unit)?.label ?? 'birim';
+  if (d.unit === 'ozel') return d.customUnitLabel.trim() || genericUnitLabel();
+  return unitDef(d.unit)?.label ?? genericUnitLabel();
 }
 
 /** Özel birim adındaki karakter sınırı */
@@ -152,11 +158,11 @@ function numField(
   label: string,
   rule: 'positive' | 'nonnegative',
 ): { value: number | null; error?: string } {
-  const v = parseTrNumber(raw);
-  if (v === null) return { value: null, error: `${label} giriniz.` };
-  if (Number.isNaN(v)) return { value: null, error: 'Geçerli bir sayı giriniz (ör. 1.250,50).' };
-  if (rule === 'positive' && !(v > 0)) return { value: null, error: `${label} sıfırdan büyük olmalı.` };
-  if (rule === 'nonnegative' && v < 0) return { value: null, error: `${label} negatif olamaz; sıfır veya pozitif giriniz.` };
+  const v = parseNumber(raw);
+  if (v === null) return { value: null, error: t('validate.fieldRequired', { label }) };
+  if (Number.isNaN(v)) return { value: null, error: t('validate.invalidNumberExample') };
+  if (rule === 'positive' && !(v > 0)) return { value: null, error: t('validate.fieldPositive', { label }) };
+  if (rule === 'nonnegative' && v < 0) return { value: null, error: t('validate.fieldNonNegative', { label }) };
   return { value: v };
 }
 
@@ -167,27 +173,27 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
   const unitLabel = draftUnitLabel(d);
   if (d.unit === 'ozel') {
     const lbl = d.customUnitLabel.trim();
-    if (!lbl) fieldErrors.customUnitLabel = 'Birimin adını yazınız (ör. bidon).';
-    else if (lbl.length > CUSTOM_UNIT_MAX) fieldErrors.customUnitLabel = `Birim adı en çok ${CUSTOM_UNIT_MAX} karakter olabilir.`;
+    if (!lbl) fieldErrors.customUnitLabel = t('validate.customUnitRequired');
+    else if (lbl.length > CUSTOM_UNIT_MAX) fieldErrors.customUnitLabel = t('validate.customUnitTooLong', { max: CUSTOM_UNIT_MAX });
   }
 
-  const D = numField(d.D, 'Yıllık gereksinim (D)', 'positive');
-  const A1 = numField(d.A1, 'Sipariş verme maliyeti (A₁)', 'nonnegative');
-  const A2 = numField(d.A2, 'İlave parti maliyeti (A₂)', 'nonnegative');
-  const i = numField(d.i, 'Yıllık stok bulundurma maliyeti oranı (i)', 'positive');
+  const D = numField(d.D, t('validate.labelD'), 'positive');
+  const A1 = numField(d.A1, t('validate.labelA1'), 'nonnegative');
+  const A2 = numField(d.A2, t('validate.labelA2'), 'nonnegative');
+  const i = numField(d.i, t('validate.labelI'), 'positive');
   if (D.error) fieldErrors.D = D.error;
   // Teslim süresi isteğe bağlıdır; boşsa yeniden sipariş noktası hesaplanmaz.
-  const L = d.L.trim() === '' ? { value: null as number | null } : numField(d.L, 'Teslim süresi (L)', 'nonnegative');
-  const G = numField(d.G, 'Yıllık çalışma günü (G)', 'positive');
+  const L = d.L.trim() === '' ? { value: null as number | null } : numField(d.L, t('validate.labelL'), 'nonnegative');
+  const G = numField(d.G, t('validate.labelG'), 'positive');
   if (L.error) fieldErrors.L = L.error;
   if (G.error) fieldErrors.G = G.error;
-  else if ((G.value as number) > 366) fieldErrors.G = 'Yıllık çalışma günü (G) en çok 366 olabilir.';
+  else if ((G.value as number) > 366) fieldErrors.G = t('validate.yearDaysMax');
   if (A1.error) fieldErrors.A1 = A1.error;
   if (A2.error) fieldErrors.A2 = A2.error;
   if (i.error) fieldErrors.i = i.error;
   // A = A₁ + A₂ > 0: sipariş başına sabit maliyet olmazsa en iyi miktar sıfıra gider.
   if (A1.value !== null && A2.value !== null && !(A1.value + A2.value > 0)) {
-    const msg = 'A₁ ve A₂ aynı anda sıfır olamaz: A = A₁ + A₂ sıfırdan büyük olmalı.';
+    const msg = t('validate.fixedCostZero');
     fieldErrors.A1 = msg;
     fieldErrors.A2 = msg;
   }
@@ -199,40 +205,36 @@ export function validateDraft(d: AnalysisDraft): ValidationResult {
   let tiersOk = true;
 
   if (d.tiers.length === 0) {
-    generalErrors.push('En az bir fiyat kademesi tanımlayınız.');
+    generalErrors.push(t('validate.noTiers'));
     tiersOk = false;
   }
 
-  d.tiers.forEach((t, idx) => {
+  d.tiers.forEach((tier, idx) => {
     const isLast = idx === d.tiers.length - 1;
     const err = tierErrors[idx];
     let upper: number | null = null;
 
-    if (isLast && t.unlimited) {
+    if (isLast && tier.unlimited) {
       upper = null;
-    } else if (!isLast && t.unlimited) {
-      err.upper = 'Yalnız son kademenin üst sınırı olmayabilir.';
+    } else if (!isLast && tier.unlimited) {
+      err.upper = t('validate.onlyLastUnlimited');
     } else {
-      const u = parseTrNumber(t.upper);
-      if (u === null) err.upper = 'Kümülatif üst sınırı (Nⱼ) giriniz.';
-      else if (Number.isNaN(u)) err.upper = 'Geçerli bir sayı giriniz.';
-      else if (!(u > 0)) err.upper = 'Üst sınır sıfırdan büyük olmalı.';
-      else if (integer && !isWhole(u))
-        err.upper = `${unitLabel} sayılabilir bir birim; üst sınır tam sayı olmalı.`;
-      else if (u <= prevUpper + 1e-9)
-        err.upper = `Üst sınır bir önceki sınırdan (${fmt(prevUpper, 0, 2)}) büyük olmalı.`;
+      const u = parseNumber(tier.upper);
+      if (u === null) err.upper = t('validate.upperRequired');
+      else if (Number.isNaN(u)) err.upper = t('validate.invalidNumber');
+      else if (!(u > 0)) err.upper = t('validate.upperPositive');
+      else if (integer && !isWhole(u)) err.upper = t('validate.upperNotInteger', { unit: unitLabel });
+      else if (u <= prevUpper + 1e-9) err.upper = t('validate.upperNotIncreasing', { prev: fmt(prevUpper, 0, 2) });
       else upper = u;
-      if (isLast && !err.upper)
-        err.upper = 'Son kademenin üst sınırı ∞ olmalı: “Üst sınır yok” seçeneğini işaretleyin veya yeni kademe ekleyin.';
+      if (isLast && !err.upper) err.upper = t('validate.lastMustBeUnlimited');
     }
 
-    const p = parseTrNumber(t.price);
+    const p = parseNumber(tier.price);
     let price: number | null = null;
-    if (p === null) err.price = 'Birim fiyatı (cⱼ) giriniz.';
-    else if (Number.isNaN(p)) err.price = 'Geçerli bir sayı giriniz.';
-    else if (!(p > 0)) err.price = 'Birim fiyat sıfırdan büyük olmalı.';
-    else if (prevPrice !== null && p > prevPrice + 1e-12)
-      err.price = `Fiyat önceki kademeden (${fmt(prevPrice, 2, 4)}) yüksek olamaz.`;
+    if (p === null) err.price = t('validate.priceRequired');
+    else if (Number.isNaN(p)) err.price = t('validate.invalidNumber');
+    else if (!(p > 0)) err.price = t('validate.pricePositive');
+    else if (prevPrice !== null && p > prevPrice + 1e-12) err.price = t('validate.priceIncreasing', { prev: fmt(prevPrice, 2, 4) });
     else price = p;
 
     if (err.upper || err.price) tiersOk = false;

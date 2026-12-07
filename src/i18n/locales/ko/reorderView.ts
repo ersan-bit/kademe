@@ -1,0 +1,28 @@
+// reorderView — Korean
+export default {
+  texUnitPerDay: '{unit}/일',
+  texDays: '일',
+  sentenceSimple: '보유 재고가 {qty} {unit} 수준으로 내려가면 새 주문을 하며, 로트는 {lead}일 후 재고가 바닥나는 시점에 도착합니다.',
+  sentenceInTransit:
+    '리드타임({lead}일)이 주문 간격({cycle}일)보다 길므로 주문하는 시점에 운송 중인 주문이 {n}건 있습니다. 재고 포지션(보유 + 운송 중)이 {qty} {unit} 수준으로, 즉 보유 재고가 {onHand} {unit} 수준으로 내려가면 새 주문을 합니다.',
+  cycleTime: '주문 간격',
+  days: '{n}일',
+  yearDays: '연간 가동일수',
+  daysPerYear: '{n}일/년',
+  leadTime: '리드타임',
+  reorderPoint: '재주문점',
+  stockPosition: '{qty} {unit}(재고 포지션)',
+  inTransit: '주문 시점의 운송 중 주문',
+  onHandAtOrder: '주문 시점의 보유 재고',
+  noLeadTime: '리드타임이 입력되지 않음',
+  chartTitle: '재고 수준',
+  captionFullYear: '1년(G = {days}일), 주문 주기 {cycles}회',
+  captionPartial: '연간 주문이 {orders}회이므로 처음 {cycles}회의 주문 주기만 표시됩니다',
+  captionBasisEnb: '재고유지비용은 최대 재고(I_enb = Q*) 기준으로 계산됩니다',
+  captionBasisAvg: '재고유지비용은 평균 재고(Ī = Q*/2) 기준으로 계산됩니다',
+  captionDots: '점은 주문 시점을 나타냅니다',
+  captionSep: '; ',
+  axisTime: '시간, 일',
+  axisStock: '재고, {unit}',
+  noLeadTimeNote: '분석 작성 화면에서 리드타임(L)을 입력하면 재주문점이 계산되고 주문 시점이 그래프에 표시됩니다.',
+};

@@ -1,0 +1,48 @@
+// negoScreen — Korean
+export default {
+  analysisFallback: '분석',
+  defaultName: '{name}(협상)',
+  savedNotice: '“{name}”이(가) 시나리오로 저장되었습니다. 시나리오 화면에서 현재 제안과 비교할 수 있습니다.',
+  msgUpper: '{n}번째 구간 경계: {error}',
+  msgPrice: '{n}번째 구간 단가: {error}',
+  currentTitle: '현재 제안',
+  currentDesc: '협상 계산은 가장 최근에 계산된 분석을 기준으로 하며, 다른 모든 입력값(D, A₁, A₂, i, 재고 방식)은 그대로 유지됩니다.',
+  recommendedQty: '권장 주문량',
+  qtyInTier: '{q} {unit}({j}번째 구간)',
+  annualCost: '연간 총비용 {sym}',
+  amountPerYear: '{amount} {cur}/년',
+  whatIfTitle: '1. 만약 이렇게 된다면?',
+  whatIfDesc:
+    '공급업체와 논의 중인 가격이나 구간 경계를 입력하세요. 새로운 최적 주문량과 연간 비용이 현재 제안과 나란히 표시됩니다. 분석 자체는 변하지 않습니다.',
+  backToCurrent: '현재 제안으로 되돌리기',
+  colTier: '구간',
+  colUpper: '상한 {sym}({unit})',
+  colCurrentUpper: '현재 경계',
+  colPrice: '단가 {sym}({cur}/{unit})',
+  colCurrentPrice: '현재 가격',
+  ariaUpper: '{n}번째 구간의 새 상한',
+  ariaPrice: '{n}번째 구간의 새 단가',
+  saveLabel: '새 제안을 시나리오로 저장',
+  save: '저장',
+  compareHint: '가격이나 경계를 변경하면 비교 결과가 여기에 표시됩니다.',
+  targetTitle: '목표 절감액',
+  targetDesc:
+    '2번과 4번 항목은 이 목표를 기준으로 계산됩니다. 연간 총비용이 최소한 이만큼 줄어들려면 한 구간의 가격이나 경계가 얼마여야 할까요?',
+  targetKind: '목표 유형',
+  modePercent: '퍼센트(%)',
+  modeAmount: '금액({cur}/년)',
+  targetAria: '목표 연간 절감액',
+  ofAnnualCost: '연간 비용의',
+  curPerYear: '{cur}/년',
+  targetText: '목표: 연간 {saving} {cur} 절감, 즉 {k}이(가) 최대 <strong>{kt} {cur}/년</strong>({pct}).',
+  priceTitle: '2. 목표 절감을 위해 필요한 가격',
+  priceDesc:
+    '다른 구간은 그대로 두고 이 구간의 가격만 최대 얼마여야 할까요? 가격은 다음 구간의 가격 아래로 내려갈 수 없으며, 필요한 가격은 소수 넷째 자리까지 내림합니다.',
+  enterValidTarget: '올바른 목표를 입력하세요.',
+  switchTitle: '3. 해당 구간이 선택되게 하는 가격',
+  switchDesc:
+    '목표와는 무관합니다. 권장안 외의 각 구간에 대해: 가격이 최대 얼마이면 권장 수량이 이 구간으로 옮겨 갈까요? 권장안의 구간에 대해: 가격이 얼마나 오르면 권장안이 바뀔까요?',
+  boundaryTitle: '4. 구간 경계가 바뀌면',
+  boundaryDesc:
+    '다른 경계와 가격은 그대로 두고 이 경계만 최대 얼마여야 할까요? 경계가 내려가면 다음 구간의 할인 가격이 더 일찍 시작되며, 경계는 이전 경계보다 위에 있어야 합니다.',
+};

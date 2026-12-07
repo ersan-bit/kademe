@@ -1,0 +1,48 @@
+// negoScreen — German
+export default {
+  analysisFallback: 'Analyse',
+  defaultName: '{name} (Verhandlung)',
+  savedNotice: '„{name}“ wurde als Szenario gespeichert. In der Ansicht „Szenarien“ können Sie es mit dem aktuellen Angebot vergleichen.',
+  msgUpper: 'Grenze der Staffel {n}: {error}',
+  msgPrice: 'Preis der Staffel {n}: {error}',
+  currentTitle: 'Aktuelles Angebot',
+  currentDesc: 'Die Verhandlungsberechnungen beruhen auf der zuletzt berechneten Analyse; alle anderen Eingaben (D, A₁, A₂, i, Lagermethode) bleiben gleich.',
+  recommendedQty: 'Empfohlene Bestellmenge',
+  qtyInTier: '{q} {unit} (in Staffel {j})',
+  annualCost: 'Jährliche Gesamtkosten {sym}',
+  amountPerYear: '{amount} {cur}/Jahr',
+  whatIfTitle: '1. Was wäre, wenn?',
+  whatIfDesc:
+    'Geben Sie die mit dem Lieferanten besprochenen Preise oder Staffelgrenzen ein; die neue beste Bestellmenge und die jährlichen Kosten werden neben dem aktuellen Angebot angezeigt. Die Analyse selbst ändert sich nicht.',
+  backToCurrent: 'Zurück zum aktuellen Angebot',
+  colTier: 'Staffel',
+  colUpper: 'Obergrenze {sym} ({unit})',
+  colCurrentUpper: 'Aktuelle Grenze',
+  colPrice: 'Stückpreis {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Aktueller Preis',
+  ariaUpper: 'Neue Obergrenze der Staffel {n}',
+  ariaPrice: 'Neuer Stückpreis der Staffel {n}',
+  saveLabel: 'Neues Angebot als Szenario speichern',
+  save: 'Speichern',
+  compareHint: 'Sobald Sie einen Preis oder eine Grenze ändern, erscheint hier der Vergleich.',
+  targetTitle: 'Zielersparnis',
+  targetDesc:
+    'Die Abschnitte 2 und 4 werden anhand dieses Ziels berechnet: Wie müssen Preis oder Grenze nur einer Staffel aussehen, damit die jährlichen Gesamtkosten mindestens so stark sinken?',
+  targetKind: 'Art des Ziels',
+  modePercent: 'Prozent (%)',
+  modeAmount: 'Betrag ({cur}/Jahr)',
+  targetAria: 'Zielersparnis pro Jahr',
+  ofAnnualCost: 'der jährlichen Kosten',
+  curPerYear: '{cur}/Jahr',
+  targetText: 'Ziel: {saving} {cur} Ersparnis pro Jahr, d. h. {k} höchstens <strong>{kt} {cur}/Jahr</strong> ({pct}).',
+  priceTitle: '2. Erforderlicher Preis für die Zielersparnis',
+  priceDesc:
+    'Wie hoch darf der Preis nur dieser Staffel höchstens sein, wenn die übrigen Staffeln gleich bleiben? Der Preis darf nicht unter den Preis der nächsten Staffel sinken; der erforderliche Preis wird auf 4 Dezimalstellen abgerundet.',
+  enterValidTarget: 'Geben Sie ein gültiges Ziel ein.',
+  switchTitle: '3. Preis, bei dem die Staffel wählbar wird',
+  switchDesc:
+    'Unabhängig vom Ziel. Für jede Staffel außer der empfohlenen: Wie hoch darf der Preis höchstens sein, damit die empfohlene Menge in diese Staffel wechselt? Für die Staffel der Empfehlung: Um wie viel darf der Preis steigen, bis sich die Empfehlung ändert?',
+  boundaryTitle: '4. Wenn sich die Staffelgrenze ändert',
+  boundaryDesc:
+    'Wie hoch darf nur diese Grenze höchstens sein, wenn die übrigen Grenzen und Preise gleich bleiben? Sinkt die Grenze, beginnt der Rabattpreis der nächsten Staffel früher; die Grenze bleibt oberhalb der vorherigen Grenze.',
+};

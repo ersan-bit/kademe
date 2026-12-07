@@ -1,0 +1,28 @@
+// reorderView — English
+export default {
+  texUnitPerDay: '{unit}/day',
+  texDays: 'days',
+  sentenceSimple: 'A new order is placed when on-hand stock falls to {qty} {unit}; the lot arrives {lead} days later, just as stock runs out.',
+  sentenceInTransit:
+    'Because the lead time ({lead} days) is longer than the time between orders ({cycle} days), {n} orders are already in transit at the moment an order is placed. A new order is placed when the inventory position (on hand + on order) falls to {qty} {unit}, that is, when on-hand stock falls to {onHand} {unit}.',
+  cycleTime: 'Time between orders',
+  days: '{n} days',
+  yearDays: 'Working days per year',
+  daysPerYear: '{n} days/year',
+  leadTime: 'Lead time',
+  reorderPoint: 'Reorder point',
+  stockPosition: '{qty} {unit} (inventory position)',
+  inTransit: 'Orders in transit when ordering',
+  onHandAtOrder: 'On-hand stock when ordering',
+  noLeadTime: 'Lead time not entered',
+  chartTitle: 'Inventory level',
+  captionFullYear: 'One year (G = {days} days), {cycles} order cycles',
+  captionPartial: 'Because there are {orders} orders per year, the first {cycles} order cycles are shown',
+  captionBasisEnb: 'holding cost is calculated based on maximum inventory (I_enb = Q*)',
+  captionBasisAvg: 'holding cost is calculated based on average inventory (Ī = Q*/2)',
+  captionDots: 'dots mark the moments orders are placed',
+  captionSep: '; ',
+  axisTime: 'Time, days',
+  axisStock: 'Inventory, {unit}',
+  noLeadTimeNote: 'If you enter the lead time (L) on the Create analysis screen, the reorder point is calculated and the order moments are shown on the chart.',
+};

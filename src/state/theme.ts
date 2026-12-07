@@ -11,6 +11,7 @@ declare global {
     kademeGetTheme?: () => Theme;
     kademeDesktop?: {
       themeChanged: (t: Theme) => void;
+      setLanguage?: (strings: Record<string, string>) => void;
       savePdf?: (fileName: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
       saveFile?: (req: { fileName: string; data: Uint8Array; kind: 'xlsx' | 'json' }) => Promise<{ ok: boolean; path?: string; error?: string }>;
     };

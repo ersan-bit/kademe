@@ -4,6 +4,8 @@ import { examplePackaging } from '../engine/examples';
 import { emptyDraft, normalizeDraft, validateDraft, type AnalysisDraft, type TierDraft, type ValidationResult } from '../engine/validate';
 import type { TargetMode } from '../engine/negotiation';
 import { STORAGE_KEYS, draftDefaults } from './settings';
+import { convertNumberString, decimalSep, type DecimalSep } from '../engine/format';
+import { onLanguageChange, t, useLang } from '../i18n';
 
 export type ScreenId = 'analiz' | 'kademeler' | 'sonuclar' | 'adimlar' | 'pazarlik' | 'senaryolar' | 'ayarlar' | 'yardim';
 export const SCREEN_IDS: ScreenId[] = ['analiz', 'kademeler', 'sonuclar', 'adimlar', 'pazarlik', 'senaryolar', 'ayarlar', 'yardim'];
@@ -83,11 +85,24 @@ export function sanitizeScenarios(raw: unknown): Scenario[] {
       const sc = x as Partial<Scenario>;
       return {
         id: typeof sc.id === 'string' && sc.id ? sc.id : uid(),
-        name: typeof sc.name === 'string' && sc.name.trim() ? sc.name : 'Adsız senaryo',
+        name: typeof sc.name === 'string' && sc.name.trim() ? sc.name : t('store.untitled'),
         savedAt: typeof sc.savedAt === 'string' && !Number.isNaN(Date.parse(sc.savedAt)) ? sc.savedAt : new Date().toISOString(),
         draft: normalizeDraft(sc.draft),
       };
     });
+}
+
+const convertTier = (tr: TierDraft, from: DecimalSep, to: DecimalSep): TierDraft => ({
+  ...tr,
+  upper: convertNumberString(tr.upper, from, to),
+  price: convertNumberString(tr.price, from, to),
+});
+
+/** Taslaktaki sayı metinlerini bir dilin biçiminden diğerininkine çevirir. */
+export function convertDraftNumbers(d: AnalysisDraft, from: DecimalSep, to: DecimalSep): AnalysisDraft {
+  if (from === to) return d;
+  const c = (v: string) => convertNumberString(v, from, to);
+  return { ...d, D: c(d.D), A1: c(d.A1), A2: c(d.A2), i: c(d.i), L: c(d.L), G: c(d.G), tiers: d.tiers.map((tr) => convertTier(tr, from, to)) };
 }
 
 export function analysisOf(draft: AnalysisDraft) {
@@ -167,7 +182,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setNego = useCallback((updater: (n: NegoState) => NegoState) => setNegoState(updater), []);
 
   const saveAsScenario = useCallback((draft: AnalysisDraft, name: string): Scenario => {
-    const sc: Scenario = { id: uid(), name: name.trim() || 'Pazarlık senaryosu', savedAt: new Date().toISOString(), draft: clone(draft) };
+    const sc: Scenario = { id: uid(), name: name.trim() || t('store.negoScenario'), savedAt: new Date().toISOString(), draft: clone(draft) };
     setScenarios((list) => [sc, ...list]);
     return sc;
   }, []);
@@ -195,8 +210,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 });
   }, []);
 
-  const validation = useMemo(() => validateDraft(work.draft), [work.draft]);
-  const analysis = useMemo(() => (work.calcDraft ? analysisOf(work.calcDraft) : null), [work.calcDraft]);
+  // Dil değişince sonuçlar (birim adları, uyarılar) yeni dilde yeniden üretilir.
+  const lang = useLang();
+  const validation = useMemo(() => validateDraft(work.draft), [work.draft, lang]);
+  const analysis = useMemo(() => (work.calcDraft ? analysisOf(work.calcDraft) : null), [work.calcDraft, lang]);
+
+  // Dil değişince girişlere yazılmış sayılar yeni dilin biçimine çevrilir (ör. "0,1" → "0.1").
+  const sepRef = useRef<DecimalSep>(decimalSep());
+  useEffect(
+    () =>
+      onLanguageChange(() => {
+        setNotice(null); // önceki dildeki bildirim kapanır
+        const from = sepRef.current;
+        const to = decimalSep();
+        sepRef.current = to;
+        if (from === to) return;
+        setWork((w) => ({ ...w, draft: convertDraftNumbers(w.draft, from, to), calcDraft: w.calcDraft && convertDraftNumbers(w.calcDraft, from, to) }));
+        setScenarios((list) => list.map((sc) => ({ ...sc, draft: convertDraftNumbers(sc.draft, from, to) })));
+        setNegoState((n) => ({
+          ...n,
+          target: convertNumberString(n.target, from, to),
+          whatIf: n.whatIf && { ...n.whatIf, tiers: n.whatIf.tiers.map((tr) => convertTier(tr, from, to)) },
+        }));
+      }),
+    [],
+  );
   const stale = work.calcDraft !== null && JSON.stringify(work.calcDraft) !== JSON.stringify(work.draft);
 
   const setDraft = useCallback((updater: (d: AnalysisDraft) => AnalysisDraft) => {
@@ -212,19 +250,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!validation.ok) {
       setShowErrors(true);
       const fieldErr = Object.keys(validation.fieldErrors).length > 0;
-      setNotice({ kind: 'error', text: 'Hesaplanamadı: işaretli alanları düzeltin.' });
+      setNotice({ kind: 'error', text: t('store.calcFailed') });
       go(fieldErr ? 'analiz' : 'kademeler');
       return false;
     }
     setShowErrors(false);
     setWork((w) => ({ ...w, calcDraft: clone(w.draft), calcAt: new Date().toISOString() }));
-    setNotice({ kind: 'ok', text: 'Hesaplama güncellendi.' });
+    setNotice({ kind: 'ok', text: t('store.calcUpdated') });
     return true;
   }, [validation, go]);
 
   const saveScenario = useCallback(
     (asNew: boolean): Scenario | null => {
-      const name = work.scenarioName.trim() || [work.draft.productName, work.draft.productCode].filter(Boolean).join(' / ') || 'Adsız senaryo';
+      const name = work.scenarioName.trim() || [work.draft.productName, work.draft.productCode].filter(Boolean).join(' / ') || t('store.untitled');
       const existing = !asNew && work.scenarioId ? scenarios.find((s) => s.id === work.scenarioId) : undefined;
       const sc: Scenario = {
         id: existing ? existing.id : uid(),
@@ -268,15 +306,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const newAnalysis = useCallback(() => {
     setWork({ ...initialWork(), draft: emptyDraft(draftDefaults()) });
     setShowErrors(false);
-    setNotice({ kind: 'info', text: 'Yeni analiz başlatıldı. Kayıtlı senaryolar korunuyor.' });
+    setNotice({ kind: 'info', text: t('store.newAnalysis') });
     go('analiz');
   }, [go]);
 
   const loadExample = useCallback(() => {
     const d = examplePackaging();
-    setWork({ draft: d, calcDraft: clone(d), calcAt: new Date().toISOString(), scenarioName: 'Örnek: Sevkiyat Kolisi', scenarioId: null });
+    setWork({ draft: d, calcDraft: clone(d), calcAt: new Date().toISOString(), scenarioName: t('store.exampleName'), scenarioId: null });
     setShowErrors(false);
-    setNotice({ kind: 'info', text: 'Örnek analiz yüklendi ve hesaplandı.' });
+    setNotice({ kind: 'info', text: t('store.exampleLoaded') });
     go('sonuclar');
   }, [go]);
 
@@ -297,7 +335,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!sc) return;
       setWork((w) => ({ ...w, draft: clone(sc.draft), scenarioName: sc.name, scenarioId: sc.id, calcDraft: clone(sc.draft), calcAt: new Date().toISOString() }));
       setShowErrors(false);
-      setNotice({ kind: 'info', text: `“${sc.name}” açıldı ve hesaplandı.` });
+      setNotice({ kind: 'info', text: t('store.opened', { name: sc.name }) });
       go('sonuclar');
     },
     [scenarios, go],
@@ -307,9 +345,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       const sc = scenarios.find((s) => s.id === id);
       if (!sc) return;
-      setWork((w) => ({ ...w, draft: clone(sc.draft), scenarioName: `${sc.name} (kopya)`, scenarioId: null }));
+      setWork((w) => ({ ...w, draft: clone(sc.draft), scenarioName: t('store.copyName', { name: sc.name }), scenarioId: null }));
       setShowErrors(false);
-      setNotice({ kind: 'info', text: `“${sc.name}” kopyalandı. Değişiklikleri yapın ve Senaryolar ekranından yeni senaryo olarak kaydedin.` });
+      setNotice({ kind: 'info', text: t('store.copied', { name: sc.name }) });
       go('analiz');
     },
     [scenarios, go],
@@ -353,6 +391,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 export function useStore(): Store {
   const s = useContext(Ctx);
-  if (!s) throw new Error('StoreProvider eksik');
+  if (!s) throw new Error('StoreProvider missing');
   return s;
 }

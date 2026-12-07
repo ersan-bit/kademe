@@ -1,0 +1,48 @@
+// negoScreen — Japanese
+export default {
+  analysisFallback: '分析',
+  defaultName: '{name}（交渉）',
+  savedNotice: '「{name}」をシナリオとして保存しました。シナリオ画面で現在のオファーと比較できます。',
+  msgUpper: '第 {n} 価格帯の区切り：{error}',
+  msgPrice: '第 {n} 価格帯の単価：{error}',
+  currentTitle: '現在のオファー',
+  currentDesc: '交渉の計算は最後に計算された分析に基づきます。他の入力（D、A₁、A₂、i、在庫の算定方法）はすべて同じままです。',
+  recommendedQty: '推奨発注量',
+  qtyInTier: '{q} {unit}（第 {j} 価格帯）',
+  annualCost: '年間総コスト {sym}',
+  amountPerYear: '{amount} {cur}/年',
+  whatIfTitle: '1. もしこうなったら？',
+  whatIfDesc:
+    '供給元と話し合っている単価や価格帯の区切りを入力すると、新しい最適発注量と年間コストが現在のオファーと並べて表示されます。分析自体は変更されません。',
+  backToCurrent: '現在のオファーに戻す',
+  colTier: '価格帯',
+  colUpper: '上限 {sym}（{unit}）',
+  colCurrentUpper: '現在の区切り',
+  colPrice: '単価 {sym}（{cur}/{unit}）',
+  colCurrentPrice: '現在の単価',
+  ariaUpper: '第 {n} 価格帯の新しい上限',
+  ariaPrice: '第 {n} 価格帯の新しい単価',
+  saveLabel: '新しいオファーをシナリオとして保存',
+  save: '保存',
+  compareHint: '単価または区切りを変更すると、ここに比較が表示されます。',
+  targetTitle: '目標節約額',
+  targetDesc:
+    'セクション 2 と 4 はこの目標に基づいて計算されます。年間総コストを少なくともこれだけ下げるには、1 つの価格帯の単価または区切りをいくつにすべきか？',
+  targetKind: '目標の種類',
+  modePercent: 'パーセント（%）',
+  modeAmount: '金額（{cur}/年）',
+  targetAria: '目標年間節約額',
+  ofAnnualCost: '（年間コストの）',
+  curPerYear: '{cur}/年',
+  targetText: '目標：年間 {saving} {cur} の節約、つまり {k} を最大 <strong>{kt} {cur}/年</strong>（{pct}）にすること。',
+  priceTitle: '2. 目標節約額に必要な単価',
+  priceDesc:
+    '他の価格帯は変えずに、この価格帯の単価だけを最大いくらにすべきか？単価は次の価格帯の単価を下回れません。必要な単価は小数第 4 位まで切り捨てられます。',
+  enterValidTarget: '有効な目標を入力してください。',
+  switchTitle: '3. その価格帯が選ばれるための単価',
+  switchDesc:
+    '目標とは無関係です。推奨以外の各価格帯について：単価を最大いくらにすれば、推奨数量がこの価格帯の範囲に移るか？推奨の価格帯について：単価がどれだけ上がると推奨が変わるか？',
+  boundaryTitle: '4. 価格帯の区切りが変わった場合',
+  boundaryDesc:
+    '他の区切りと単価は変えずに、この区切りだけを最大いくらにすべきか？区切りが下がると、次の価格帯の割引単価がより早く始まります。区切りは 1 つ前の区切りより上にとどまります。',
+};

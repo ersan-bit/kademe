@@ -1,0 +1,48 @@
+// 谈判助手页面 (src/screens/NegotiationScreen.tsx) — 简体中文
+export default {
+  analysisFallback: '分析',
+  defaultName: '{name}（谈判）',
+  savedNotice: '已将“{name}”保存为场景。您可以在“场景”页面中与当前报价进行对比。',
+  msgUpper: '第 {n} 档界限：{error}',
+  msgPrice: '第 {n} 档价格：{error}',
+  currentTitle: '当前报价',
+  currentDesc: '谈判计算以最近一次计算的分析为基础；其他所有输入（D、A₁、A₂、i、库存方法）保持不变。',
+  recommendedQty: '建议订货量',
+  qtyInTier: '{q} {unit}（在第 {j} 档区间）',
+  annualCost: '年总成本 {sym}',
+  amountPerYear: '{amount} {cur}/年',
+  whatIfTitle: '1. 如果……会怎样？',
+  whatIfDesc:
+    '填写与供应商洽谈的价格或档位界限；新的最优订货量和年成本将与当前报价并排显示。分析本身不会改变。',
+  backToCurrent: '恢复当前报价',
+  colTier: '档位',
+  colUpper: '上限 {sym} ({unit})',
+  colCurrentUpper: '当前界限',
+  colPrice: '单价 {sym} ({cur}/{unit})',
+  colCurrentPrice: '当前价格',
+  ariaUpper: '第 {n} 档新上限',
+  ariaPrice: '第 {n} 档新单价',
+  saveLabel: '将新报价保存为场景',
+  save: '保存',
+  compareHint: '修改某个价格或界限后，对比结果将显示在此处。',
+  targetTitle: '目标节约额',
+  targetDesc:
+    '第 2 和第 4 部分按该目标计算：若要使年总成本至少降低这么多，仅修改某一档的价格或界限，应调整到多少？',
+  targetKind: '目标类型',
+  modePercent: '百分比 (%)',
+  modeAmount: '金额 ({cur}/年)',
+  targetAria: '目标年节约额',
+  ofAnnualCost: '占年成本的',
+  curPerYear: '{cur}/年',
+  targetText: '目标：每年节约 {saving} {cur}，即 {k} 不超过 <strong>{kt} {cur}/年</strong>（{pct}）。',
+  priceTitle: '2. 达到目标节约额所需的价格',
+  priceDesc:
+    '在其他档位保持不变的情况下，仅该档位的价格最高应为多少？价格不能低于下一档的价格；所需价格向下舍入到 4 位小数。',
+  enterValidTarget: '请输入有效的目标。',
+  switchTitle: '3. 使该档位成为建议档位的价格',
+  switchDesc:
+    '与目标无关。对于建议档位以外的每一档：价格最高为多少时，建议订货量会转到该档位区间？对于建议所在的档位：价格上涨多少时，建议会发生变化？',
+  boundaryTitle: '4. 如果档位界限改变',
+  boundaryDesc:
+    '在其他界限和价格保持不变的情况下，仅该界限最高应为多少？界限下降时，下一档的折扣价会更早开始；界限仍须高于前一个界限。',
+};

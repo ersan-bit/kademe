@@ -3,6 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, Responsive
 import { fmt } from '../engine/format';
 import { reorderPoint, stockSeries, type ReorderInfo } from '../engine/reorder';
 import type { Params } from '../engine/types';
+import { t } from '../i18n';
 import { useTheme } from '../state/theme';
 import { fmtQ, isEnb, tx, txNum, txQ, txUnit, unitL } from './common';
 import { Tex } from './Tex';
@@ -19,8 +20,8 @@ export function reorderTex(params: Params, Q: number, rp: ReorderInfo): string[]
   const unit = unitL(params);
   const G = txNum(rp.yearDays);
   const lines = [
-    `d = \\dfrac{D}{G} = \\dfrac{${txNum(params.D)}}{${G}} = ${tx(rp.daily, 2, 4)}${txUnit(`${unit}/gün`)}`,
-    `T = \\dfrac{G\\,Q^*}{D} = \\dfrac{${G} \\times ${txQ(params, Q)}}{${txNum(params.D)}} = ${tx(rp.cycleDays, 0, 1)}${txUnit('gün')}`,
+    `d = \\dfrac{D}{G} = \\dfrac{${txNum(params.D)}}{${G}} = ${tx(rp.daily, 2, 4)}${txUnit(t('reorderView.texUnitPerDay', { unit }))}`,
+    `T = \\dfrac{G\\,Q^*}{D} = \\dfrac{${G} \\times ${txQ(params, Q)}}{${txNum(params.D)}} = ${tx(rp.cycleDays, 0, 1)}${txUnit(t('reorderView.texDays'))}`,
     `R = d\\,L = \\dfrac{D\\,L}{G} = \\dfrac{${txNum(params.D)} \\times ${txNum(rp.leadDays)}}{${G}} = ${tx(rp.leadDemand, 0, 4)}${rp.rounded ? ` \\;\\Rightarrow\\; R = \\lceil ${tx(rp.leadDemand, 0, 4)} \\rceil = ${txQ(params, rp.R)}` : ''}${txUnit(unit)}`,
   ];
   if (rp.inTransit > 0) {
@@ -35,9 +36,16 @@ export function reorderTex(params: Params, Q: number, rp: ReorderInfo): string[]
 export function reorderSentence(params: Params, rp: ReorderInfo): string {
   const unit = unitL(params);
   if (rp.inTransit === 0) {
-    return `Eldeki stok ${fmtQ(params, rp.R)} ${unit} düzeyine indiğinde yeni sipariş verilir; parti ${fmtDays(rp.leadDays)} gün sonra stok bittiği anda gelir.`;
+    return t('reorderView.sentenceSimple', { qty: fmtQ(params, rp.R), unit, lead: fmtDays(rp.leadDays) });
   }
-  return `Teslim süresi (${fmtDays(rp.leadDays)} gün) siparişler arası süreden (${fmtDays(rp.cycleDays)} gün) uzun olduğundan sipariş verildiği anda yolda ${rp.inTransit} sipariş bulunur. Stok pozisyonu (eldeki + yoldaki) ${fmtQ(params, rp.R)} ${unit} düzeyine, yani eldeki stok ${fmtQ(params, rp.onHand)} ${unit} düzeyine indiğinde yeni sipariş verilir.`;
+  return t('reorderView.sentenceInTransit', {
+    lead: fmtDays(rp.leadDays),
+    cycle: fmtDays(rp.cycleDays),
+    n: rp.inTransit,
+    qty: fmtQ(params, rp.R),
+    unit,
+    onHand: fmtQ(params, rp.onHand),
+  });
 }
 
 /** Sonuçlar ekranı ve rapor: T, L, R özet bilgileri */
@@ -49,44 +57,49 @@ export function ReorderFacts({ params, Q }: { params: Params; Q: number }) {
     <dl className="facts reorder-facts">
       <div>
         <dt>
-          Siparişler arası süre <Tex math="T = G\,Q^*/D" />
+          {t('reorderView.cycleTime')} <Tex math="T = G\,Q^*/D" />
         </dt>
-        <dd>{fmtDays(T)} gün</dd>
+        <dd>{t('reorderView.days', { n: fmtDays(T) })}</dd>
       </div>
       <div>
         <dt>
-          Yıllık çalışma günü <Tex math="G" />
+          {t('reorderView.yearDays')} <Tex math="G" />
         </dt>
-        <dd>{fmt(params.yearDays, 0, 2)} gün/yıl</dd>
+        <dd>{t('reorderView.daysPerYear', { n: fmt(params.yearDays, 0, 2) })}</dd>
       </div>
       {rp ? (
         <>
           <div>
             <dt>
-              Teslim süresi <Tex math="L" />
+              {t('reorderView.leadTime')} <Tex math="L" />
             </dt>
-            <dd>{fmtDays(rp.leadDays)} gün</dd>
+            <dd>{t('reorderView.days', { n: fmtDays(rp.leadDays) })}</dd>
           </div>
           <div>
             <dt>
-              Yeniden sipariş noktası <Tex math="R = D\,L/G" />
+              {t('reorderView.reorderPoint')} <Tex math="R = D\,L/G" />
             </dt>
             <dd>
-              {fmtQ(params, rp.R)} {unit}
-              {rp.inTransit > 0 ? ' (stok pozisyonu)' : ''}
+              {rp.inTransit > 0 ? (
+                t('reorderView.stockPosition', { qty: fmtQ(params, rp.R), unit })
+              ) : (
+                <>
+                  {fmtQ(params, rp.R)} {unit}
+                </>
+              )}
             </dd>
           </div>
           {rp.inTransit > 0 && (
             <>
               <div>
                 <dt>
-                  Sipariş anında yoldaki sipariş <Tex math="m" />
+                  {t('reorderView.inTransit')} <Tex math="m" />
                 </dt>
                 <dd>{rp.inTransit}</dd>
               </div>
               <div>
                 <dt>
-                  Sipariş anında eldeki stok <Tex math="R - m\,Q^*" />
+                  {t('reorderView.onHandAtOrder')} <Tex math="R - m\,Q^*" />
                 </dt>
                 <dd>
                   {fmtQ(params, rp.onHand)} {unit}
@@ -98,9 +111,9 @@ export function ReorderFacts({ params, Q }: { params: Params; Q: number }) {
       ) : (
         <div>
           <dt>
-            Yeniden sipariş noktası <Tex math="R" />
+            {t('reorderView.reorderPoint')} <Tex math="R" />
           </dt>
-          <dd className="muted">Teslim süresi girilmedi</dd>
+          <dd className="muted">{t('reorderView.noLeadTime')}</dd>
         </div>
       )}
     </dl>
@@ -138,13 +151,15 @@ export function StockChart({ params, Q, height = 260, printWidth }: { params: Pa
   return (
     <figure className="chart-card">
       <figcaption>
-        <strong>Stok seviyesi</strong>
+        <strong>{t('reorderView.chartTitle')}</strong>
         <span className="muted">
-          {s.fullYear
-            ? `Bir yıl (G = ${fmt(params.yearDays, 0, 2)} gün), ${s.cycles} sipariş dönemi`
-            : `Yılda ${fmt(params.D / Q, 2, 2)} sipariş olduğundan ilk ${s.cycles} sipariş dönemi gösterilir`}
-          ; {isEnb(params) ? 'stok bulundurma maliyeti en büyük stok (I_enb = Q*)' : 'stok bulundurma maliyeti ortalama stok (Ī = Q*/2)'} üzerinden hesaplanır
-          {rp ? '; noktalar sipariş verme anlarıdır' : ''}
+          {[
+            s.fullYear
+              ? t('reorderView.captionFullYear', { days: fmt(params.yearDays, 0, 2), cycles: s.cycles })
+              : t('reorderView.captionPartial', { orders: fmt(params.D / Q, 2, 2), cycles: s.cycles }),
+            isEnb(params) ? t('reorderView.captionBasisEnb') : t('reorderView.captionBasisAvg'),
+            ...(rp ? [t('reorderView.captionDots')] : []),
+          ].join(t('reorderView.captionSep'))}
         </span>
       </figcaption>
       {frame(
@@ -158,7 +173,7 @@ export function StockChart({ params, Q, height = 260, printWidth }: { params: Pa
             tickFormatter={(v: number) => fmt(v, 0, 0)}
             tick={{ fill: MUTED, fontSize: 11 }}
             stroke={GRID}
-            label={{ value: 'Zaman, gün', position: 'insideBottom', offset: -14, fill: MUTED, fontSize: 12 }}
+            label={{ value: t('reorderView.axisTime'), position: 'insideBottom', offset: -14, fill: MUTED, fontSize: 12 }}
           />
           <YAxis
             type="number"
@@ -168,7 +183,7 @@ export function StockChart({ params, Q, height = 260, printWidth }: { params: Pa
             tick={{ fill: MUTED, fontSize: 11 }}
             stroke={GRID}
             width={70}
-            label={{ value: `Stok, ${unit}`, angle: -90, position: 'insideLeft', offset: -4, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
+            label={{ value: t('reorderView.axisStock', { unit }), angle: -90, position: 'insideLeft', offset: -4, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
           />
           <ReferenceLine
             y={level}
@@ -204,7 +219,7 @@ export function ReorderPanel({ params, Q, printWidth }: { params: Params; Q: num
       <div className="reorder-side">
         <ReorderFacts params={params} Q={Q} />
         <p className="reorder-note">
-          {rp ? reorderSentence(params, rp) : 'Teslim süresini (L) Analiz oluştur ekranında girerseniz yeniden sipariş noktası hesaplanır ve sipariş anları grafikte gösterilir.'}
+          {rp ? reorderSentence(params, rp) : t('reorderView.noLeadTimeNote')}
         </p>
       </div>
       <StockChart params={params} Q={Q} printWidth={printWidth} height={printWidth ? 220 : 280} />

@@ -26,19 +26,20 @@ import { useState } from 'react';
 import type { CostBreakdown, Params } from '../engine/types';
 import { useStore } from '../state/store';
 import { exportExcel, exportReport } from '../state/report';
+import { rich, t } from '../i18n';
 
 export function EmptyState() {
   const { go, calculate } = useStore();
   return (
     <div className="empty">
-      <h2>Henüz sonuç yok</h2>
-      <p>Ürün bilgilerini ve fiyat kademelerini girin, ardından Hesapla’ya basın.</p>
+      <h2>{t('results.emptyTitle')}</h2>
+      <p>{t('results.emptyText')}</p>
       <div className="btn-row center">
         <button className="btn btn-secondary" onClick={() => go('analiz')}>
-          Analiz oluştur
+          {t('results.createAnalysis')}
         </button>
         <button className="btn btn-primary" onClick={() => calculate()}>
-          Hesapla
+          {t('results.calculate')}
         </button>
       </div>
     </div>
@@ -50,10 +51,10 @@ export function StaleBanner() {
   if (!stale) return null;
   return (
     <div className="stale-banner no-print" role="status">
-      <p>Girdiler son hesaplamadan sonra değişti. Aşağıdaki sonuçlar önceki girdilere ait.</p>
+      <p>{t('results.staleText')}</p>
       <button className="btn btn-on-dark btn-sm" onClick={() => calculate()}>
         <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
-        Yeniden hesapla
+        {t('results.recalculate')}
       </button>
     </div>
   );
@@ -67,7 +68,7 @@ export function ResultsScreen() {
   const c = best.cost;
   const cur = curOf(params);
   const unit = unitL(params);
-  const t = result.bestTier;
+  const bestTier = result.bestTier;
 
   return (
     <div className="stack">
@@ -75,36 +76,38 @@ export function ResultsScreen() {
 
       <div className="result-head no-print">
         <div className="product-id">
-          <span className="product-name">{calcDraft.productName || 'Adsız ürün'}</span>
+          <span className="product-name">{calcDraft.productName || t('results.unnamedProduct')}</span>
           {calcDraft.productCode && <span className="code-chip">{calcDraft.productCode}</span>}
         </div>
       </div>
 
-      <section className={`answer no-print ${stale ? 'is-stale' : ''}`} aria-label="Önerilen sipariş miktarı">
+      <section className={`answer no-print ${stale ? 'is-stale' : ''}`} aria-label={t('results.recommendedQty')}>
         <div className="answer-main">
-          <p className="answer-kicker">Önerilen sipariş miktarı</p>
+          <p className="answer-kicker">{t('results.recommendedQty')}</p>
           <p className="answer-figure">
             <span className="answer-q">{fmtQ(params, best.Q)}</span>
-            <span className="answer-unit">{unit} / sipariş</span>
+            <span className="answer-unit">{t('results.unitPerOrder', { unit })}</span>
           </p>
           <dl className="answer-facts">
             <div>
-              <dt>Yıllık toplam maliyet</dt>
+              <dt>{t('results.annualTotalCost')}</dt>
               <dd>
                 {fmtMoney(c.total)} {cur}
               </dd>
             </div>
             <div>
-              <dt>
-                Siparişin fiyatlandırılması ({t.j}. kademe aralığına kadar)
-              </dt>
+              <dt>{t('results.orderPricing', { j: bestTier.j })}</dt>
               <dd>
                 <AllocationList params={params} Q={best.Q} />
               </dd>
             </div>
             <div>
-              <dt>İndirimsiz alıma göre</dt>
-              <dd>{comparison.savings >= 0.005 ? `${fmtMoney(comparison.savings)} ${cur} tasarruf (${fmtPct(comparison.savingsPct)})` : 'Ek tasarruf yok'}</dd>
+              <dt>{t('results.vsNoDiscount')}</dt>
+              <dd>
+                {comparison.savings >= 0.005
+                  ? t('results.savings', { amount: fmtMoney(comparison.savings), cur, pct: fmtPct(comparison.savingsPct) })
+                  : t('results.noSavings')}
+              </dd>
             </div>
           </dl>
         </div>
@@ -115,30 +118,30 @@ export function ResultsScreen() {
 
       <div className="metrics no-print">
         <Metric label={stockName(params)} tex={texStockLevel(params, 'Q^*').replace('\\dfrac', '\\tfrac')} value={fmtQ(params, c.stock)} unit={unit} />
-        <Metric label="Yıllık sipariş sayısı" tex="\tfrac{D}{Q^*}" value={fmt(c.ordersPerYear, 2, 2)} unit="sipariş/yıl" />
-        <Metric label="Bir siparişin tutarı" tex="V(Q^*)" value={fmtMoney(c.V)} unit={cur} />
-        <Metric label="Ortalama birim maliyet" tex="\bar{c}(Q^*)" value={fmt(c.avgUnitCost, 2, 4)} unit={`${cur}/${unit}`} />
+        <Metric label={t('results.metricOrders')} tex="\tfrac{D}{Q^*}" value={fmt(c.ordersPerYear, 2, 2)} unit={t('results.ordersPerYear')} />
+        <Metric label={t('results.metricOrderValue')} tex="V(Q^*)" value={fmtMoney(c.V)} unit={cur} />
+        <Metric label={t('results.metricAvgCost')} tex="\bar{c}(Q^*)" value={fmt(c.avgUnitCost, 2, 4)} unit={`${cur}/${unit}`} />
       </div>
 
-      <Section title="Yıllık maliyet dökümü" className="no-print">
+      <Section title={t('results.breakdownTitle')} className="no-print">
         <Tex block math={kFormula(params)} />
         <CostTable params={params} cost={c} />
         <HNote params={params} cost={c} />
       </Section>
 
-      <Section title="Maliyet eğrileri" description="Kesikli çizgiler fiyat kırılma noktalarını, sarı işaret önerilen miktarı gösterir." className="no-print">
+      <Section title={t('results.chartsTitle')} description={t('results.chartsDesc')} className="no-print">
         <CostCharts result={result} />
       </Section>
 
       <Section
-        title="Stok seviyesi ve yeniden sipariş noktası"
-        description="Siparişler arası süre ve yeniden sipariş noktası, Analiz oluştur ekranındaki teslim süresi (L) ve yıllık çalışma günü (G) ile hesaplanır."
+        title={t('results.reorderTitle')}
+        description={t('results.reorderDesc')}
         className="no-print"
       >
         <ReorderPanel params={params} Q={best.Q} />
       </Section>
 
-      <Section title="Karar" className="no-print">
+      <Section title={t('results.decisionTitle')} className="no-print">
         <Decision analysis={analysis} />
       </Section>
 
@@ -166,11 +169,14 @@ export function HNote({ params, cost }: { params: Params; cost: CostBreakdown })
   const unit = unitL(params);
   return (
     <p className="cost-note">
-      Yıllık birim stok bulundurma maliyeti girdi değildir; önerilen miktarda{' '}
-      <Tex
-        math={`h(Q^*) = i\\,\\bar c(Q^*) = \\dfrac{i\\,V(Q^*)}{Q^*} = \\dfrac{${txNum(params.i, 6)} \\times ${txMoney(cost.V)}}{${txQ(params, cost.Q)}} = ${tx(cost.hQ, 2, 4)}${txUnit(`${cur}/${unit}/yıl`)}`}
-      />
-      . Stok bulundurma maliyetinin hesaplandığı stok düzeyi <Tex math={texStockLevel(params, 'Q^*')} />.
+      {rich('results.hNote', {
+        formula: (
+          <Tex
+            math={`h(Q^*) = i\\,\\bar c(Q^*) = \\dfrac{i\\,V(Q^*)}{Q^*} = \\dfrac{${txNum(params.i, 6)} \\times ${txMoney(cost.V)}}{${txQ(params, cost.Q)}} = ${tx(cost.hQ, 2, 4)}${txUnit(t('results.hUnit', { cur, unit }))}`}
+          />
+        ),
+        level: <Tex math={texStockLevel(params, 'Q^*')} />,
+      })}
     </p>
   );
 }
@@ -183,12 +189,12 @@ export function CostTable({ params, cost }: { params: Params; cost: CostBreakdow
       <table className="table cost-table">
         <thead>
           <tr>
-            <th>Maliyet kalemi</th>
-            <th>Formül</th>
-            <th>Değerler yerine yazılınca</th>
-            <th className="r">Sonuç</th>
-            <th>Birim</th>
-            <th className="r share-col">Pay</th>
+            <th>{t('results.colItem')}</th>
+            <th>{t('results.colFormula')}</th>
+            <th>{t('results.colSubstituted')}</th>
+            <th className="r">{t('results.colResult')}</th>
+            <th>{t('results.colUnit')}</th>
+            <th className="r share-col">{t('results.colShare')}</th>
           </tr>
         </thead>
         <tbody>
@@ -205,7 +211,7 @@ export function CostTable({ params, cost }: { params: Params; cost: CostBreakdow
                   <Tex math={texCostSubst(params, cost, it.key)} />
                 </td>
                 <td className="r num">{fmtMoney(v)}</td>
-                <td>{cur}/yıl</td>
+                <td>{t('results.curPerYear', { cur })}</td>
                 <td className="r share-col">
                   <div className="share">
                     <div className="share-bar" aria-hidden="true">
@@ -220,14 +226,14 @@ export function CostTable({ params, cost }: { params: Params; cost: CostBreakdow
         </tbody>
         <tfoot>
           <tr>
-            <td>Yıllık toplam maliyet</td>
+            <td>{t('results.annualTotalCost')}</td>
             <td className="formula-cell">
               <Tex math="K(Q^*)" />
             </td>
-            <td className="formula-cell">dört kalemin toplamı</td>
+            <td className="formula-cell">{t('results.sumOfItems')}</td>
             <td className="r num strong">{fmtMoney(cost.total)}</td>
-            <td>{cur}/yıl</td>
-            <td className="r share-col num">%100</td>
+            <td>{t('results.curPerYear', { cur })}</td>
+            <td className="r share-col num">{fmtPct(1, 0)}</td>
           </tr>
         </tfoot>
       </table>
@@ -240,19 +246,19 @@ export function ReportButton({ small = false }: { small?: boolean }) {
   const { analysis, calcDraft, setNotice } = useStore();
   const run = async () => {
     const r = await exportReport(calcDraft);
-    if (r.ok && r.path) setNotice({ kind: 'ok', text: `Rapor kaydedildi: ${r.path}` });
-    else if (r.error) setNotice({ kind: 'error', text: `Rapor kaydedilemedi: ${r.error}` });
+    if (r.ok && r.path) setNotice({ kind: 'ok', text: t('results.reportSaved', { path: r.path }) });
+    else if (r.error) setNotice({ kind: 'error', text: t('results.reportFailed', { error: r.error }) });
   };
   return (
     <button
       className={`btn btn-secondary ${small ? 'btn-sm' : ''}`}
       onClick={run}
       disabled={!analysis}
-      title={analysis ? 'Analiz raporunu PDF olarak kaydeder' : 'Rapor için önce Hesapla’ya basın'}
-      aria-label="Raporu PDF olarak al"
+      title={analysis ? t('results.reportTitle') : t('results.reportNeedsCalc')}
+      aria-label={t('results.reportAria')}
     >
       <FileText size={16} strokeWidth={1.8} aria-hidden="true" />
-      <span className="btn-label">PDF rapor</span>
+      <span className="btn-label">{t('results.pdfReport')}</span>
     </button>
   );
 }
@@ -266,20 +272,20 @@ export function ExcelButton({ small = false }: { small?: boolean }) {
     setBusy(true);
     const r = await exportExcel(analysis, calcDraft, scenarios, nego);
     setBusy(false);
-    if (r.ok && r.path) setNotice({ kind: 'ok', text: `Excel raporu kaydedildi: ${r.path}` });
-    else if (r.ok) setNotice({ kind: 'ok', text: 'Excel raporu indirildi.' });
-    else if (r.error) setNotice({ kind: 'error', text: `Excel raporu kaydedilemedi: ${r.error}` });
+    if (r.ok && r.path) setNotice({ kind: 'ok', text: t('results.excelSaved', { path: r.path }) });
+    else if (r.ok) setNotice({ kind: 'ok', text: t('results.excelDownloaded') });
+    else if (r.error) setNotice({ kind: 'error', text: t('results.excelFailed', { error: r.error }) });
   };
   return (
     <button
       className={`btn btn-secondary ${small ? 'btn-sm' : ''}`}
       onClick={run}
       disabled={!analysis || busy}
-      title={analysis ? 'Girdileri değiştirince yeniden hesaplanan, canlı formüllü Excel çalışma kitabı' : 'Rapor için önce Hesapla’ya basın'}
-      aria-label="Raporu Excel olarak al"
+      title={analysis ? t('results.excelTitle') : t('results.reportNeedsCalc')}
+      aria-label={t('results.excelAria')}
     >
       <FileSpreadsheet size={16} strokeWidth={1.8} aria-hidden="true" />
-      <span className="btn-label">{busy ? 'Hazırlanıyor…' : 'Excel rapor'}</span>
+      <span className="btn-label">{busy ? t('results.preparing') : t('results.excelReport')}</span>
     </button>
   );
 }

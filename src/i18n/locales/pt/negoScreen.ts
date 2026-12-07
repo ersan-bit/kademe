@@ -1,0 +1,48 @@
+// negoScreen — Portuguese (Brazil)
+export default {
+  analysisFallback: 'Análise',
+  defaultName: '{name} (negociação)',
+  savedNotice: '“{name}” foi salvo como cenário. Na tela Cenários, você pode compará-lo com a proposta atual.',
+  msgUpper: 'Limite da faixa {n}: {error}',
+  msgPrice: 'Preço da faixa {n}: {error}',
+  currentTitle: 'Proposta atual',
+  currentDesc: 'Os cálculos de negociação seguem a última análise calculada; todos os demais dados (D, A₁, A₂, i, método de estoque) permanecem iguais.',
+  recommendedQty: 'Quantidade de pedido recomendada',
+  qtyInTier: '{q} {unit} (na faixa {j})',
+  annualCost: 'Custo total anual {sym}',
+  amountPerYear: '{amount} {cur}/ano',
+  whatIfTitle: '1. E se…?',
+  whatIfDesc:
+    'Digite os preços ou os limites de faixa discutidos com o fornecedor; a nova quantidade ótima de pedido e o custo anual são mostrados lado a lado com a proposta atual. A análise em si não é alterada.',
+  backToCurrent: 'Voltar à proposta atual',
+  colTier: 'Faixa',
+  colUpper: 'Limite superior {sym} ({unit})',
+  colCurrentUpper: 'Limite atual',
+  colPrice: 'Preço unitário {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Preço atual',
+  ariaUpper: 'Novo limite superior da faixa {n}',
+  ariaPrice: 'Novo preço unitário da faixa {n}',
+  saveLabel: 'Salvar a nova proposta como cenário',
+  save: 'Salvar',
+  compareHint: 'Ao alterar um preço ou limite, a comparação aparece aqui.',
+  targetTitle: 'Economia desejada',
+  targetDesc:
+    'As seções 2 e 4 são calculadas com base nesta meta: para que o custo total anual caia pelo menos esse valor, qual deve ser o preço ou o limite de apenas uma faixa?',
+  targetKind: 'Tipo de meta',
+  modePercent: 'Porcentagem (%)',
+  modeAmount: 'Valor ({cur}/ano)',
+  targetAria: 'Economia anual desejada',
+  ofAnnualCost: 'do custo anual',
+  curPerYear: '{cur}/ano',
+  targetText: 'Meta: economia de {saving} {cur} por ano, ou seja, {k} de no máximo <strong>{kt} {cur}/ano</strong> ({pct}).',
+  priceTitle: '2. Preço necessário para a economia desejada',
+  priceDesc:
+    'Mantendo as demais faixas iguais, qual deve ser, no máximo, o preço apenas desta faixa? O preço não pode ficar abaixo do preço da faixa seguinte; o preço necessário é arredondado para baixo com 4 casas decimais.',
+  enterValidTarget: 'Informe uma meta válida.',
+  switchTitle: '3. Preço que torna a faixa escolhida',
+  switchDesc:
+    'Independe da meta. Para cada faixa diferente da recomendada: qual deve ser, no máximo, o preço para que a quantidade recomendada passe a esta faixa? Para a faixa da recomendação: quanto o preço pode subir antes que a recomendação mude?',
+  boundaryTitle: '4. Se o limite da faixa mudar',
+  boundaryDesc:
+    'Mantendo os demais limites e preços iguais, qual deve ser, no máximo, apenas este limite? Quando o limite diminui, o preço com desconto da faixa seguinte começa mais cedo; o limite permanece acima do limite anterior.',
+};

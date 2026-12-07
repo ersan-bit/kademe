@@ -1,0 +1,28 @@
+// reorderView — Français
+export default {
+  texUnitPerDay: '{unit}/jour',
+  texDays: 'jours',
+  sentenceSimple: 'Une nouvelle commande est passée lorsque le stock disponible tombe à {qty} {unit} ; le lot arrive {lead, plural, one {# jour} other {# jours}} plus tard, au moment où le stock s’épuise.',
+  sentenceInTransit:
+    'Le délai de livraison ({lead} jours) étant supérieur à l’intervalle entre commandes ({cycle} jours), {n, plural, one {# commande est} other {# commandes sont}} en transit au moment où une commande est passée. Une nouvelle commande est passée lorsque la position de stock (disponible + en transit) tombe à {qty} {unit}, c’est-à-dire lorsque le stock disponible tombe à {onHand} {unit}.',
+  cycleTime: 'Intervalle entre commandes',
+  days: '{n, plural, one {# jour} other {# jours}}',
+  yearDays: 'Jours ouvrés par an',
+  daysPerYear: '{n} jours/an',
+  leadTime: 'Délai de livraison',
+  reorderPoint: 'Point de commande',
+  stockPosition: '{qty} {unit} (position de stock)',
+  inTransit: 'Commandes en transit au moment de la commande',
+  onHandAtOrder: 'Stock disponible au moment de la commande',
+  noLeadTime: 'Délai de livraison non renseigné',
+  chartTitle: 'Niveau de stock',
+  captionFullYear: 'Une année (G = {days} jours), {cycles, plural, one {# cycle de commande} other {# cycles de commande}}',
+  captionPartial: 'Avec {orders} commandes par an, seuls les {cycles} premiers cycles de commande sont affichés',
+  captionBasisEnb: 'le coût de possession est calculé sur le stock maximal (I_enb = Q*)',
+  captionBasisAvg: 'le coût de possession est calculé sur le stock moyen (Ī = Q*/2)',
+  captionDots: 'les points marquent les moments de passation des commandes',
+  captionSep: ' ; ',
+  axisTime: 'Temps, jours',
+  axisStock: 'Stock, {unit}',
+  noLeadTimeNote: 'Si vous saisissez le délai de livraison (L) dans l’écran Créer une analyse, le point de commande sera calculé et les moments de commande apparaîtront sur le graphique.',
+};

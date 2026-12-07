@@ -1,0 +1,28 @@
+// reorderView — Bahasa Indonesia
+export default {
+  texUnitPerDay: '{unit}/hari',
+  texDays: 'hari',
+  sentenceSimple: 'Pesanan baru diajukan ketika stok di tangan turun ke {qty} {unit}; lot tiba {lead} hari kemudian, tepat saat stok habis.',
+  sentenceInTransit:
+    'Karena waktu tunggu ({lead} hari) lebih lama daripada selang waktu antarpesanan ({cycle} hari), pada saat pesanan diajukan terdapat {n} pesanan dalam perjalanan. Pesanan baru diajukan ketika posisi stok (di tangan + dalam perjalanan) turun ke {qty} {unit}, yaitu ketika stok di tangan turun ke {onHand} {unit}.',
+  cycleTime: 'Selang waktu antarpesanan',
+  days: '{n} hari',
+  yearDays: 'Hari kerja per tahun',
+  daysPerYear: '{n} hari/tahun',
+  leadTime: 'Waktu tunggu',
+  reorderPoint: 'Titik pemesanan ulang',
+  stockPosition: '{qty} {unit} (posisi stok)',
+  inTransit: 'Pesanan dalam perjalanan saat memesan',
+  onHandAtOrder: 'Stok di tangan saat memesan',
+  noLeadTime: 'Waktu tunggu tidak dimasukkan',
+  chartTitle: 'Tingkat stok',
+  captionFullYear: 'Satu tahun (G = {days} hari), {cycles} siklus pesanan',
+  captionPartial: 'Karena ada {orders} pesanan per tahun, ditampilkan {cycles} siklus pesanan pertama',
+  captionBasisEnb: 'biaya penyimpanan dihitung berdasarkan stok maksimum (I_enb = Q*)',
+  captionBasisAvg: 'biaya penyimpanan dihitung berdasarkan stok rata-rata (Ī = Q*/2)',
+  captionDots: 'titik-titik menunjukkan saat pemesanan',
+  captionSep: '; ',
+  axisTime: 'Waktu, hari',
+  axisStock: 'Stok, {unit}',
+  noLeadTimeNote: 'Jika Anda memasukkan waktu tunggu (L) di layar Buat analisis, titik pemesanan ulang akan dihitung dan saat pemesanan ditampilkan pada grafik.',
+};

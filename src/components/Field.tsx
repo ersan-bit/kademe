@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { parseTrNumber, toInputString } from '../engine/format';
-import { CURRENCIES, UNIT_GROUPS, UNITS, type Currency, type Unit } from '../engine/types';
+import { parseNumber, toInputString, percentFirst } from '../engine/format';
+import { CURRENCIES, UNIT_GROUPS, UNITS, unitGroupName, type Currency, type Unit } from '../engine/types';
+import { t } from '../i18n';
 import { Tex } from './Tex';
 
 interface Props {
@@ -20,6 +21,8 @@ interface Props {
 }
 
 export function Field({ id, symbol, label, unit, hint, value, onChange, error, numeric = true, placeholder, addon, prefix }: Props) {
+  // "%" önek olarak verildiyse, yüzde işaretini sona yazan dillerde (20%) birimden önce sona alınır.
+  const pctAfter = prefix === '%' && !percentFirst();
   const errId = `${id}-err`;
   const hintId = `${id}-hint`;
   return (
@@ -30,7 +33,7 @@ export function Field({ id, symbol, label, unit, hint, value, onChange, error, n
       </label>
       <div className="input-row">
         <div className="input-wrap">
-          {prefix && <span className="input-prefix">{prefix}</span>}
+          {prefix && !pctAfter && <span className="input-prefix">{prefix}</span>}
           <input
             id={id}
             type="text"
@@ -44,13 +47,14 @@ export function Field({ id, symbol, label, unit, hint, value, onChange, error, n
             onChange={(e) => onChange(e.target.value)}
             onBlur={() => {
               if (!numeric) return;
-              const n = parseTrNumber(value);
+              const n = parseNumber(value);
               if (n !== null && !Number.isNaN(n)) {
                 const f = toInputString(n);
                 if (f !== value) onChange(f);
               }
             }}
           />
+          {pctAfter && <span className="input-unit">%</span>}
           {unit && <span className="input-unit">{unit}</span>}
         </div>
         {addon}
@@ -75,7 +79,7 @@ export function UnitSelect({ id, value, onChange }: { id: string; value: Unit; o
   return (
     <select id={id} className="select-wide" value={value} onChange={(e) => onChange(e.target.value as Unit)}>
       {UNIT_GROUPS.map((g) => (
-        <optgroup key={g} label={g}>
+        <optgroup key={g} label={unitGroupName(g)}>
           {UNITS.filter((u) => u.group === g).map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
@@ -83,8 +87,8 @@ export function UnitSelect({ id, value, onChange }: { id: string; value: Unit; o
           ))}
         </optgroup>
       ))}
-      <optgroup label="Diğer">
-        <option value="ozel">Diğer: kendi biriminizi yazın</option>
+      <optgroup label={t('field.otherGroup')}>
+        <option value="ozel">{t('field.otherUnitOption')}</option>
       </optgroup>
     </select>
   );

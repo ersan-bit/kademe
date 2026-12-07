@@ -1,0 +1,48 @@
+// negoScreen — English
+export default {
+  analysisFallback: 'Analysis',
+  defaultName: '{name} (negotiation)',
+  savedNotice: '“{name}” was saved as a scenario. You can compare it with the current offer on the Scenarios screen.',
+  msgUpper: 'Tier {n} limit: {error}',
+  msgPrice: 'Tier {n} price: {error}',
+  currentTitle: 'Current offer',
+  currentDesc: 'Negotiation calculations are based on the most recently calculated analysis; all other inputs (D, A₁, A₂, i, inventory method) stay the same.',
+  recommendedQty: 'Recommended order quantity',
+  qtyInTier: '{q} {unit} (in the range of tier {j})',
+  annualCost: 'Total annual cost {sym}',
+  amountPerYear: '{amount} {cur}/year',
+  whatIfTitle: '1. What if?',
+  whatIfDesc:
+    'Enter the prices or tier limits discussed with the supplier; the new best order quantity and annual cost are shown side by side with the current offer. The analysis itself does not change.',
+  backToCurrent: 'Back to current offer',
+  colTier: 'Tier',
+  colUpper: 'Upper limit {sym} ({unit})',
+  colCurrentUpper: 'Current limit',
+  colPrice: 'Unit price {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Current price',
+  ariaUpper: 'New upper limit of tier {n}',
+  ariaPrice: 'New unit price of tier {n}',
+  saveLabel: 'Save the new offer as a scenario',
+  save: 'Save',
+  compareHint: 'When you change a price or limit, the comparison appears here.',
+  targetTitle: 'Target savings',
+  targetDesc:
+    'Sections 2 and 4 are calculated for this target: what must the price or limit of just one tier be for the total annual cost to fall by at least this much?',
+  targetKind: 'Target type',
+  modePercent: 'Percentage (%)',
+  modeAmount: 'Amount ({cur}/year)',
+  targetAria: 'Target annual savings',
+  ofAnnualCost: 'of annual cost',
+  curPerYear: '{cur}/year',
+  targetText: 'Target: savings of {saving} {cur} per year, i.e. {k} of at most <strong>{kt} {cur}/year</strong> ({pct}).',
+  priceTitle: '2. Price required for the target savings',
+  priceDesc:
+    'With the other tiers unchanged, what is the maximum price for this tier alone? The price cannot fall below the next tier’s price; the required price is rounded down to 4 decimals.',
+  enterValidTarget: 'Enter a valid target.',
+  switchTitle: '3. Price that makes a tier selectable',
+  switchDesc:
+    'Independent of the target. For every tier other than the recommended one: what is the maximum price at which the recommended quantity moves into this tier’s range? For the recommended tier: by how much can the price rise before the recommendation changes?',
+  boundaryTitle: '4. If a tier limit changes',
+  boundaryDesc:
+    'With the other limits and prices unchanged, what is the maximum value of this limit alone? When the limit goes down, the discounted price of the next tier starts earlier; the limit stays above the previous limit.',
+};

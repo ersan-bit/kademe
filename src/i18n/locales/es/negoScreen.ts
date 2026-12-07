@@ -1,0 +1,48 @@
+// negoScreen — Spanish
+export default {
+  analysisFallback: 'Análisis',
+  defaultName: '{name} (negociación)',
+  savedNotice: '«{name}» guardado como escenario. En la pantalla Escenarios puede compararlo con la oferta actual.',
+  msgUpper: 'Límite del tramo {n}: {error}',
+  msgPrice: 'Precio del tramo {n}: {error}',
+  currentTitle: 'Oferta actual',
+  currentDesc: 'Los cálculos de negociación se basan en el último análisis calculado; el resto de los datos (D, A₁, A₂, i, método de inventario) permanece igual.',
+  recommendedQty: 'Cantidad de pedido recomendada',
+  qtyInTier: '{q} {unit} (en el tramo {j})',
+  annualCost: 'Coste total anual {sym}',
+  amountPerYear: '{amount} {cur}/año',
+  whatIfTitle: '1. ¿Y si…?',
+  whatIfDesc:
+    'Escriba los precios o los límites de tramo que está hablando con el proveedor; la nueva mejor cantidad de pedido y el coste anual se muestran junto a la oferta actual. El análisis en sí no cambia.',
+  backToCurrent: 'Volver a la oferta actual',
+  colTier: 'Tramo',
+  colUpper: 'Límite superior {sym} ({unit})',
+  colCurrentUpper: 'Límite actual',
+  colPrice: 'Precio unitario {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Precio actual',
+  ariaUpper: 'Nuevo límite superior del tramo {n}',
+  ariaPrice: 'Nuevo precio unitario del tramo {n}',
+  saveLabel: 'Guardar la oferta nueva como escenario',
+  save: 'Guardar',
+  compareHint: 'Al cambiar un precio o un límite, la comparación aparecerá aquí.',
+  targetTitle: 'Ahorro objetivo',
+  targetDesc:
+    'Las secciones 2 y 4 se calculan según este objetivo: ¿cuál debe ser el precio o el límite de un solo tramo para que el coste total anual baje al menos esta cantidad?',
+  targetKind: 'Tipo de objetivo',
+  modePercent: 'Porcentaje (%)',
+  modeAmount: 'Importe ({cur}/año)',
+  targetAria: 'Ahorro anual objetivo',
+  ofAnnualCost: 'del coste anual',
+  curPerYear: '{cur}/año',
+  targetText: 'Objetivo: ahorrar {saving} {cur} al año, es decir, que {k} sea como máximo <strong>{kt} {cur}/año</strong> ({pct}).',
+  priceTitle: '2. Precio necesario para el ahorro objetivo',
+  priceDesc:
+    'Manteniendo los demás tramos, ¿cuál debe ser como máximo el precio de este tramo? El precio no puede bajar del precio del tramo siguiente; el precio necesario se redondea hacia abajo a 4 decimales.',
+  enterValidTarget: 'Introduzca un objetivo válido.',
+  switchTitle: '3. Precio que hace seleccionable el tramo',
+  switchDesc:
+    'Es independiente del objetivo. Para cada tramo distinto del recomendado: ¿hasta qué precio máximo la cantidad recomendada pasa a este tramo? Para el tramo de la recomendación: ¿cuánto debe subir el precio para que cambie la recomendación?',
+  boundaryTitle: '4. Si cambia el límite del tramo',
+  boundaryDesc:
+    'Manteniendo los demás límites y precios, ¿cuál debe ser como máximo este límite? Al bajar el límite, el precio con descuento del tramo siguiente empieza antes; el límite se mantiene por encima del límite anterior.',
+};

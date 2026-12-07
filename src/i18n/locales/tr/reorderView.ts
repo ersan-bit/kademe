@@ -1,0 +1,28 @@
+// Yeniden sipariş noktası ve stok seviyesi grafiği (src/components/Reorder.tsx)
+export default {
+  texUnitPerDay: '{unit}/gün',
+  texDays: 'gün',
+  sentenceSimple: 'Eldeki stok {qty} {unit} düzeyine indiğinde yeni sipariş verilir; parti {lead} gün sonra stok bittiği anda gelir.',
+  sentenceInTransit:
+    'Teslim süresi ({lead} gün) siparişler arası süreden ({cycle} gün) uzun olduğundan sipariş verildiği anda yolda {n} sipariş bulunur. Stok pozisyonu (eldeki + yoldaki) {qty} {unit} düzeyine, yani eldeki stok {onHand} {unit} düzeyine indiğinde yeni sipariş verilir.',
+  cycleTime: 'Siparişler arası süre',
+  days: '{n} gün',
+  yearDays: 'Yıllık çalışma günü',
+  daysPerYear: '{n} gün/yıl',
+  leadTime: 'Teslim süresi',
+  reorderPoint: 'Yeniden sipariş noktası',
+  stockPosition: '{qty} {unit} (stok pozisyonu)',
+  inTransit: 'Sipariş anında yoldaki sipariş',
+  onHandAtOrder: 'Sipariş anında eldeki stok',
+  noLeadTime: 'Teslim süresi girilmedi',
+  chartTitle: 'Stok seviyesi',
+  captionFullYear: 'Bir yıl (G = {days} gün), {cycles} sipariş dönemi',
+  captionPartial: 'Yılda {orders} sipariş olduğundan ilk {cycles} sipariş dönemi gösterilir',
+  captionBasisEnb: 'stok bulundurma maliyeti en büyük stok (I_enb = Q*) üzerinden hesaplanır',
+  captionBasisAvg: 'stok bulundurma maliyeti ortalama stok (Ī = Q*/2) üzerinden hesaplanır',
+  captionDots: 'noktalar sipariş verme anlarıdır',
+  captionSep: '; ',
+  axisTime: 'Zaman, gün',
+  axisStock: 'Stok, {unit}',
+  noLeadTimeNote: 'Teslim süresini (L) Analiz oluştur ekranında girerseniz yeniden sipariş noktası hesaplanır ve sipariş anları grafikte gösterilir.',
+};

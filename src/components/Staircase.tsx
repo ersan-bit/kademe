@@ -1,6 +1,7 @@
 import { fmt } from '../engine/format';
 import type { OptimizationResult } from '../engine/types';
 import { CURRENCY_LABEL } from '../engine/types';
+import { t } from '../i18n';
 
 /**
  * Fiyat kademelerini basamak olarak çizer: yatay eksen sipariş miktarı, basamak
@@ -38,7 +39,7 @@ export function Staircase({ result }: { result: OptimizationResult }) {
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Fiyat kademeleri; önerilen miktar ${fmt(best.Q, 0, dec)} ${unit}, ${result.bestTier.j}. kademe aralığına düşer; vurgulu alan siparişin her kademe aralığından alınan kısmıdır`}
+        aria-label={t('staircase.ariaLabel', { qty: fmt(best.Q, 0, dec), unit, j: result.bestTier.j })}
       >
         {tiers.map((t) => {
           const x0 = x(t.lower);
@@ -76,8 +77,7 @@ export function Staircase({ result }: { result: OptimizationResult }) {
         </text>
       </svg>
       <figcaption>
-        Basamak yüksekliği birim fiyatı ({cur}/{unit}), genişliği kademenin miktar aralığını gösterir. Vurgulu alan, önerilen siparişin her kademe aralığından alınan
-        kısmıdır.
+        {t('staircase.caption', { cur, unit })}
       </figcaption>
     </figure>
   );

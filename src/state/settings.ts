@@ -4,10 +4,13 @@ import type { Currency, Unit } from '../engine/types';
 import { CURRENCY_LABEL, unitDef } from '../engine/types';
 import { setMoneyDigits } from '../engine/format';
 import type { DraftDefaults } from '../engine/validate';
+import { isLang, setLanguage, type Lang } from '../i18n';
 
 export type SidebarStart = 'son' | 'acik' | 'kapali';
 
 export interface Settings {
+  /** Arayüz dili (ekranlar, raporlar, Excel ve menüler) */
+  language: Lang;
   /** Geçiş ve açılma animasyonlarını kapatır */
   reduceMotion: boolean;
   /** Program açılışında yan menünün durumu */
@@ -24,6 +27,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'tr',
   reduceMotion: false,
   sidebarStart: 'son',
   defaultUnit: 'adet',
@@ -45,6 +49,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   const str = (v: unknown, fb: string, max = 120) => (typeof v === 'string' ? v.slice(0, max) : fb);
   const d = DEFAULT_SETTINGS;
   return {
+    language: isLang(r.language) ? r.language : d.language,
     reduceMotion: typeof r.reduceMotion === 'boolean' ? r.reduceMotion : d.reduceMotion,
     sidebarStart: r.sidebarStart === 'acik' || r.sidebarStart === 'kapali' || r.sidebarStart === 'son' ? r.sidebarStart : d.sidebarStart,
     defaultUnit: r.defaultUnit === 'ozel' || unitDef(String(r.defaultUnit)) ? (r.defaultUnit as Unit) : d.defaultUnit,
@@ -61,7 +66,8 @@ function apply(s: Settings) {
   setMoneyDigits(s.moneyDigits);
 }
 
-export function initSettings() {
+/** Ayarları yükler ve kayıtlı dili etkinleştirir (dil dosyası yüklenene kadar bekler). */
+export async function initSettings(): Promise<void> {
   try {
     const raw = localStorage.getItem(KEY);
     current = sanitizeSettings(raw ? JSON.parse(raw) : {});
@@ -69,6 +75,7 @@ export function initSettings() {
     current = DEFAULT_SETTINGS;
   }
   apply(current);
+  await setLanguage(current.language).catch(() => setLanguage('tr'));
 }
 
 export function getSettings(): Settings {
@@ -76,6 +83,7 @@ export function getSettings(): Settings {
 }
 
 export function updateSettings(patch: Partial<Settings>) {
+  const before = current.language;
   current = sanitizeSettings({ ...current, ...patch });
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
@@ -84,10 +92,11 @@ export function updateSettings(patch: Partial<Settings>) {
   }
   apply(current);
   listeners.forEach((l) => l());
+  if (current.language !== before) void setLanguage(current.language);
 }
 
 export function resetSettings() {
-  updateSettings(DEFAULT_SETTINGS);
+  updateSettings({ ...DEFAULT_SETTINGS, language: current.language });
 }
 
 function subscribe(l: () => void) {

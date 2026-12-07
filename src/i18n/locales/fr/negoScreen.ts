@@ -1,0 +1,48 @@
+// negoScreen — Français
+export default {
+  analysisFallback: 'Analyse',
+  defaultName: '{name} (négociation)',
+  savedNotice: '« {name} » enregistré comme scénario. Vous pouvez le comparer à l’offre actuelle dans l’écran Scénarios.',
+  msgUpper: 'Borne du palier {n} : {error}',
+  msgPrice: 'Prix du palier {n} : {error}',
+  currentTitle: 'Offre actuelle',
+  currentDesc: 'Les calculs de négociation reposent sur la dernière analyse calculée ; toutes les autres données (D, A₁, A₂, i, méthode de stock) restent identiques.',
+  recommendedQty: 'Quantité de commande recommandée',
+  qtyInTier: '{q} {unit} (dans la tranche {j})',
+  annualCost: 'Coût annuel total {sym}',
+  amountPerYear: '{amount} {cur}/an',
+  whatIfTitle: '1. Et si… ?',
+  whatIfDesc:
+    'Saisissez les prix ou les bornes de palier discutés avec le fournisseur ; la nouvelle quantité de commande optimale et le coût annuel s’affichent à côté de l’offre actuelle. L’analyse elle-même n’est pas modifiée.',
+  backToCurrent: 'Revenir à l’offre actuelle',
+  colTier: 'Palier',
+  colUpper: 'Borne supérieure {sym} ({unit})',
+  colCurrentUpper: 'Borne actuelle',
+  colPrice: 'Prix unitaire {sym} ({cur}/{unit})',
+  colCurrentPrice: 'Prix actuel',
+  ariaUpper: 'Nouvelle borne supérieure du palier {n}',
+  ariaPrice: 'Nouveau prix unitaire du palier {n}',
+  saveLabel: 'Enregistrer la nouvelle offre comme scénario',
+  save: 'Enregistrer',
+  compareHint: 'La comparaison s’affiche ici dès que vous modifiez un prix ou une borne.',
+  targetTitle: 'Économie visée',
+  targetDesc:
+    'Les sections 2 et 4 sont calculées d’après cet objectif : pour que le coût annuel total baisse d’au moins ce montant, quel doit être le prix ou la borne d’un seul palier ?',
+  targetKind: 'Type d’objectif',
+  modePercent: 'Pourcentage (%)',
+  modeAmount: 'Montant ({cur}/an)',
+  targetAria: 'Économie annuelle visée',
+  ofAnnualCost: 'du coût annuel',
+  curPerYear: '{cur}/an',
+  targetText: 'Objectif : économiser {saving} {cur} par an, soit {k} au plus <strong>{kt} {cur}/an</strong> ({pct}).',
+  priceTitle: '2. Prix requis pour l’économie visée',
+  priceDesc:
+    'Les autres paliers restant identiques, quel doit être au plus le prix de ce seul palier ? Le prix ne peut pas descendre sous celui du palier suivant ; le prix requis est arrondi à l’inférieur à 4 décimales.',
+  enterValidTarget: 'Saisissez un objectif valide.',
+  switchTitle: '3. Prix qui rend le palier retenable',
+  switchDesc:
+    'Indépendant de l’objectif. Pour chaque palier autre que celui recommandé : quel prix maximal fait passer la quantité recommandée dans la tranche de ce palier ? Pour le palier recommandé : de combien le prix peut-il augmenter avant que la recommandation change ?',
+  boundaryTitle: '4. Si la borne du palier change',
+  boundaryDesc:
+    'Les autres bornes et prix restant identiques, quelle doit être au plus cette borne ? Lorsque la borne baisse, le prix réduit du palier suivant s’applique plus tôt ; la borne reste au-dessus de la borne précédente.',
+};

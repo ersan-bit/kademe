@@ -3,12 +3,11 @@ import { CircleAlert, CircleCheck, Copy, FolderOpen, Lightbulb, Save, Scale, Tra
 import { Section, draftTitle, stockName, texStockLevel } from '../components/common';
 import { Tex } from '../components/Tex';
 import { buildCommentary } from '../engine/commentary';
-import { fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
+import { dateFormat, fmt, fmtMoney, fmtPct, fmtPrice } from '../engine/format';
 import { CURRENCY_LABEL } from '../engine/types';
 import { draftUnitLabel } from '../engine/validate';
 import { analysisOf, type Analysis, type Scenario, useStore } from '../state/store';
-
-const dateFmt = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+import { rich, t } from '../i18n';
 
 /** İki senaryo aynı birimde mi? Özel birimlerde ad da aynı olmalı. */
 function sameUnit(x: Scenario, y: Scenario): boolean {
@@ -51,7 +50,7 @@ export function ScenariosScreen() {
 
   const doSave = (asNew: boolean) => {
     const sc = s.saveScenario(asNew);
-    if (sc) s.setNotice({ kind: 'ok', text: `“${sc.name}” kaydedildi.` });
+    if (sc) s.setNotice({ kind: 'ok', text: t('scenarios.savedNotice', { name: sc.name }) });
   };
 
   const bulkDelete = () => {
@@ -59,85 +58,77 @@ export function ScenariosScreen() {
     s.deleteScenarios([...selected]);
     setSelected(new Set());
     setConfirmBulk(false);
-    s.setNotice({ kind: 'ok', text: `${n} senaryo silindi.` });
+    s.setNotice({ kind: 'ok', text: t('scenarios.bulkDeleted', { n }) });
   };
+
+  const dateFmt = dateFormat({ dateStyle: 'medium', timeStyle: 'short' });
 
   return (
     <div className="stack">
-      <Section title="Bu analizi senaryo olarak kaydet" description="Senaryolar bu bilgisayarda (yerel depoda) saklanır.">
+      <Section title={t('scenarios.saveTitle')} description={t('scenarios.saveDesc')}>
         <div className="save-row">
           <div className="field grow">
             <label htmlFor="scnName" className="field-label">
-              Senaryo adı
+              {t('scenarios.nameLabel')}
             </label>
             <div className="input-wrap">
-              <input id="scnName" value={s.scenarioName} placeholder={`Örneğin ${draftTitle(s.draft)}, yeni teklif`} onChange={(e) => s.setScenarioName(e.target.value)} />
+              <input id="scnName" value={s.scenarioName} placeholder={t('scenarios.namePlaceholder', { title: draftTitle(s.draft) })} onChange={(e) => s.setScenarioName(e.target.value)} />
             </div>
             <p className="field-hint">
-              {current ? (
-                <>
-                  Açık senaryo: <strong>{current.name}</strong>. {dirty ? 'Kaydedilmemiş değişiklikler var.' : 'Bütün değişiklikler kayıtlı.'}
-                </>
-              ) : (
-                <>
-                  Çalışılan analiz (<strong>{draftTitle(s.draft)}</strong>) henüz senaryo olarak kaydedilmedi.
-                </>
-              )}
-              {!s.validation.ok && <span className="warn-text"> Girdilerde hata var; senaryo kaydedilir ama hesaplanamaz.</span>}
+              {current
+                ? rich(dirty ? 'scenarios.openDirty' : 'scenarios.openClean', { name: <>{current.name}</> })
+                : rich('scenarios.notSavedYet', { title: <>{draftTitle(s.draft)}</> })}
+              {!s.validation.ok && <span className="warn-text"> {t('scenarios.inputErrors')}</span>}
             </p>
           </div>
           <div className="btn-row">
             {current && (
               <button className="btn btn-secondary" onClick={() => doSave(true)}>
-                Yeni senaryo olarak kaydet
+                {t('scenarios.saveAsNew')}
               </button>
             )}
             <button className="btn btn-primary" onClick={() => doSave(false)}>
               <Save size={16} strokeWidth={1.9} aria-hidden="true" />
-              {current ? 'Değişiklikleri kaydet' : 'Senaryoyu kaydet'}
+              {current ? t('scenarios.saveChanges') : t('scenarios.saveScenario')}
             </button>
           </div>
         </div>
       </Section>
 
       <Section
-        title={`Kayıtlı senaryolar (${s.scenarios.length})`}
-        description="Aç: senaryoyu yükler ve hesaplar. Kopyasını düzenle: aynı girdilerle yeni, kaydedilmemiş bir analiz başlatır. Birden çok senaryoyu silmek için soldaki kutuları işaretleyin."
+        title={t('scenarios.listTitle', { n: s.scenarios.length })}
+        description={t('scenarios.listDesc')}
       >
         {s.scenarios.length === 0 ? (
-          <p className="muted">Henüz kayıtlı senaryo yok. Bir analiz girip yukarıdan kaydedebilirsiniz.</p>
+          <p className="muted">{t('scenarios.empty')}</p>
         ) : (
           <>
-            <div className={`bulk-bar ${selected.size ? 'has-selection' : ''}`} role="toolbar" aria-label="Seçili senaryolar">
+            <div className={`bulk-bar ${selected.size ? 'has-selection' : ''}`} role="toolbar" aria-label={t('scenarios.selectionToolbar')}>
               {selected.size === 0 ? (
-                <span className="muted">Seçili senaryo yok.</span>
+                <span className="muted">{t('scenarios.noneSelected')}</span>
               ) : confirmBulk ? (
                 <>
-                  <span>
-                    <strong>{selected.size}</strong> senaryo kalıcı olarak silinecek. Bu işlem geri alınamaz.
-                  </span>
+                  <span>{rich('scenarios.bulkConfirm', { n: selected.size })}</span>
                   <div className="btn-row">
                     <button className="btn btn-sm btn-danger" onClick={bulkDelete}>
                       <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                      Evet, {selected.size} senaryoyu sil
+                      {t('scenarios.bulkConfirmYes', { n: selected.size })}
                     </button>
                     <button className="btn btn-sm btn-ghost" onClick={() => setConfirmBulk(false)}>
-                      Vazgeç
+                      {t('scenarios.cancel')}
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <span>
-                    <strong>{selected.size}</strong> senaryo seçildi.
-                  </span>
+                  <span>{rich('scenarios.nSelected', { n: selected.size })}</span>
                   <div className="btn-row">
                     <button className="btn btn-sm btn-secondary" onClick={() => setSelected(new Set())}>
-                      Seçimi temizle
+                      {t('scenarios.clearSelection')}
                     </button>
                     <button className="btn btn-sm btn-danger-outline" onClick={() => setConfirmBulk(true)}>
                       <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                      Seçilenleri sil
+                      {t('scenarios.deleteSelected')}
                     </button>
                   </div>
                 </>
@@ -150,7 +141,7 @@ export function ScenariosScreen() {
                     <th className="c check-col">
                       <input
                         type="checkbox"
-                        aria-label={allSelected ? 'Bütün seçimleri kaldır' : 'Bütün senaryoları seç'}
+                        aria-label={allSelected ? t('scenarios.deselectAll') : t('scenarios.selectAll')}
                         checked={allSelected}
                         ref={(el) => {
                           if (el) el.indeterminate = someSelected;
@@ -158,9 +149,9 @@ export function ScenariosScreen() {
                         onChange={toggleAll}
                       />
                     </th>
-                    <th>Senaryo</th>
-                    <th>Ürün</th>
-                    <th className="c">Birim / Para</th>
+                    <th>{t('scenarios.colScenario')}</th>
+                    <th>{t('scenarios.colProduct')}</th>
+                    <th className="c">{t('scenarios.colUnitCurrency')}</th>
                     <th className="r">
                       <Tex math="D" />
                     </th>
@@ -170,8 +161,8 @@ export function ScenariosScreen() {
                     <th className="r">
                       <Tex math="K(Q^*)" />
                     </th>
-                    <th>Kayıt</th>
-                    <th className="r">İşlemler</th>
+                    <th>{t('scenarios.colSaved')}</th>
+                    <th className="r">{t('scenarios.colActions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -182,13 +173,13 @@ export function ScenariosScreen() {
                     return (
                       <tr key={sc.id} className={`${sc.id === s.scenarioId ? 'current-row' : ''} ${isSel ? 'selected-row' : ''}`}>
                         <td className="c check-col">
-                          <input type="checkbox" aria-label={`“${sc.name}” senaryosunu seç`} checked={isSel} onChange={() => toggle(sc.id)} />
+                          <input type="checkbox" aria-label={t('scenarios.selectOne', { name: sc.name })} checked={isSel} onChange={() => toggle(sc.id)} />
                         </td>
                         <td>
                           <strong>{sc.name}</strong>
                           {sc.draft.legacyH && (
                             <div className="warn-text legacy-note">
-                              Eski kayıttaki h değeri ({sc.draft.legacyH}) kaldırıldı; sonuç yalnız i ile hesaplandı.
+                              {t('scenarios.legacyH', { h: sc.draft.legacyH })}
                             </div>
                           )}
                         </td>
@@ -198,22 +189,22 @@ export function ScenariosScreen() {
                         <td className="c">
                           {draftUnitLabel(sc.draft)} / {cur}
                           <div className="muted basis-note">
-                            <Tex math={sc.draft.stockBasis === 'enb' ? 'I_{enb}' : '\\bar I'} /> {sc.draft.stockBasis === 'enb' ? 'en büyük stok' : 'ortalama stok'}
+                            <Tex math={sc.draft.stockBasis === 'enb' ? 'I_{enb}' : '\\bar I'} /> {sc.draft.stockBasis === 'enb' ? t('scenarios.basisMax') : t('scenarios.basisAvg')}
                           </div>
                         </td>
                         <td className="r num">{a ? fmt(a.params.D, 0, 2) : '—'}</td>
-                        <td className="r num">{a ? fmt(a.result.best.Q, 0, a.params.decimals) : <span className="warn-text">geçersiz</span>}</td>
+                        <td className="r num">{a ? fmt(a.result.best.Q, 0, a.params.decimals) : <span className="warn-text">{t('scenarios.invalid')}</span>}</td>
                         <td className="r num nowrap">{a ? `${fmtMoney(a.result.best.cost.total)} ${cur}` : '—'}</td>
                         <td className="muted nowrap">{dateFmt.format(new Date(sc.savedAt))}</td>
                         <td className="r">
                           <div className="btn-row end nowrap">
                             <button className="btn btn-sm btn-secondary" onClick={() => s.openScenario(sc.id)}>
                               <FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
-                              Aç
+                              {t('scenarios.open')}
                             </button>
                             <button className="btn btn-sm btn-secondary" onClick={() => s.copyScenario(sc.id)}>
                               <Copy size={14} strokeWidth={1.9} aria-hidden="true" />
-                              Kopyasını düzenle
+                              {t('scenarios.copyEdit')}
                             </button>
                             {confirmDel === sc.id ? (
                               <>
@@ -224,16 +215,16 @@ export function ScenariosScreen() {
                                     setConfirmDel(null);
                                   }}
                                 >
-                                  Evet, sil
+                                  {t('scenarios.confirmDelete')}
                                 </button>
                                 <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(null)}>
-                                  Vazgeç
+                                  {t('scenarios.cancel')}
                                 </button>
                               </>
                             ) : (
-                              <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(sc.id)} aria-label={`“${sc.name}” senaryosunu sil`}>
+                              <button className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(sc.id)} aria-label={t('scenarios.deleteOneAria', { name: sc.name })}>
                                 <Trash2 size={14} strokeWidth={1.9} aria-hidden="true" />
-                                Sil
+                                {t('scenarios.delete')}
                               </button>
                             )}
                           </div>
@@ -266,17 +257,15 @@ export function sameBasis(x: Scenario, y: Scenario): boolean {
   return x.draft.stockBasis === y.draft.stockBasis;
 }
 
-const basisWords = (x: Scenario) => (x.draft.stockBasis === 'enb' ? 'en büyük stok (I_enb) üzerinden' : 'ortalama stok (Ī) üzerinden');
+const basisWords = (x: Scenario) => (x.draft.stockBasis === 'enb' ? t('scenarios.basisWordsMax') : t('scenarios.basisWordsAvg'));
 
 /** Karşılaştırmayı engelleyen sorun (ürün kodu veya stok maliyeti hesaplama yöntemi); sorun yoksa null */
 function compareBlock(A: Scenario, B: Scenario): string | null {
-  const missing = [A, B].filter((x) => codeOf(x) === '').map((x) => `“${x.name}”`);
-  if (missing.length)
-    return `Karşılaştırma yapılamaz: ${missing.join(' ve ')} senaryosunun ürün kodu girilmemiş. Senaryo karşılaştırması yalnız aynı ürün için anlamlıdır; iki senaryoda da aynı ürün kodu bulunmalıdır.`;
-  if (!sameProduct(A, B))
-    return `Karşılaştırma yapılamaz: seçilen senaryolar farklı ürünlere ait (${codeOf(A)} / ${codeOf(B)}). Senaryo karşılaştırması yalnız aynı ürün için anlamlıdır; aynı ürün koduna sahip iki senaryo seçin.`;
-  if (!sameBasis(A, B))
-    return `Karşılaştırma yapılamaz: seçilen senaryolarda stok maliyeti farklı yöntemle hesaplanıyor (A: ${basisWords(A)}, B: ${basisWords(B)}). Maliyetler farklı esasla hesaplandığından karşılaştırma yalnız stok maliyeti aynı yöntemle hesaplanan senaryolar arasında yapılır.`;
+  const missing = [A, B].filter((x) => codeOf(x) === '').map((x) => x.name);
+  if (missing.length === 1) return t('scenarios.blockNoCodeOne', { name: missing[0] });
+  if (missing.length) return t('scenarios.blockNoCodeBoth', { a: missing[0], b: missing[1] });
+  if (!sameProduct(A, B)) return t('scenarios.blockDiffProduct', { a: codeOf(A), b: codeOf(B) });
+  if (!sameBasis(A, B)) return t('scenarios.blockDiffBasis', { a: basisWords(A), b: basisWords(B) });
   return null;
 }
 
@@ -300,10 +289,8 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
 
   if (valid.length < 2) {
     return (
-      <Section title="Senaryo karşılaştırma">
-        <p className="muted">
-          Karşılaştırma için aynı ürün kodu, birim ve para biriminde en az iki hesaplanabilir senaryo kaydedin. Bir analizi kaydedin, “Kopyasını düzenle” ile talebi, fiyatları veya yıllık stok bulundurma maliyeti oranını değiştirip ikinci senaryo olarak kaydedin.
-        </p>
+      <Section title={t('scenarios.compareTitle')}>
+        <p className="muted">{t('scenarios.compareNeedTwo')}</p>
       </Section>
     );
   }
@@ -311,15 +298,21 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
   const a = A ? analyses.get(A.id) : null;
   const b = B ? analyses.get(B.id) : null;
   const optLabel = (x: Scenario) =>
-    `${x.name} (${codeOf(x) || 'ürün kodu yok'}; ${draftUnitLabel(x.draft)}, ${CURRENCY_LABEL[x.draft.currency]}; ${x.draft.stockBasis === 'enb' ? 'en büyük stok' : 'ortalama stok'})`;
+    t('scenarios.optLabel', {
+      name: x.name,
+      code: codeOf(x) || t('scenarios.noCode'),
+      unit: draftUnitLabel(x.draft),
+      cur: CURRENCY_LABEL[x.draft.currency],
+      basis: x.draft.stockBasis === 'enb' ? t('scenarios.basisMax') : t('scenarios.basisAvg'),
+    });
   const block = A && B ? compareBlock(A, B) : null;
 
   return (
-    <Section title="Senaryo karşılaştırma" description="Aynı ürüne ait iki teklifi veya senaryoyu seçin: önce yönetici yorumu hangi seçeneğin neden tercih edilmesi gerektiğini anlatır, altındaki tablo bütün göstergeleri ve değişimleri verir. Karşılaştırma yalnız aynı ürün için anlamlıdır; bu yüzden yalnız ürün kodu aynı olan (ve aynı birim, para birimi ve stok maliyeti hesaplama yöntemindeki) senaryolar karşılaştırılır.">
+    <Section title={t('scenarios.compareTitle')} description={t('scenarios.compareDesc')}>
       <div className="grid-2 compare-pick">
         <div className="field">
           <label className="field-label" htmlFor="cmpA">
-            Senaryo A (temel)
+            {t('scenarios.scenarioA')}
           </label>
           <select id="cmpA" value={A?.id ?? ''} onChange={(e) => setAId(e.target.value)}>
             {valid.map((x) => (
@@ -331,16 +324,15 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
         </div>
         <div className="field">
           <label className="field-label" htmlFor="cmpB">
-            Senaryo B (karşılaştırılan)
+            {t('scenarios.scenarioB')}
           </label>
           <select id="cmpB" value={B?.id ?? ''} onChange={(e) => setBId(e.target.value)}>
-            {!B && <option value="">Uygun senaryo yok</option>}
+            {!B && <option value="">{t('scenarios.noCompatible')}</option>}
             {valid
               .filter((x) => x.id !== A?.id)
               .map((x) => (
                 <option key={x.id} value={x.id} disabled={!compatible(x)}>
-                  {optLabel(x)}
-                  {!compatible(x) ? ' (birim/para birimi farklı)' : ''}
+                  {compatible(x) ? optLabel(x) : t('scenarios.optIncompatible', { label: optLabel(x) })}
                 </option>
               ))}
           </select>
@@ -359,7 +351,7 @@ function Compare({ scenarios, analyses }: { scenarios: Scenario[]; analyses: Map
           </>
         )
       ) : (
-        <p className="muted">Seçilen temel senaryo ile aynı birim ve para biriminde başka senaryo yok.</p>
+        <p className="muted">{t('scenarios.noSameKind')}</p>
       )}
     </Section>
   );
@@ -371,20 +363,20 @@ function ManagerComment({ a, b, A, B }: { a: Analysis; b: Analysis; A: Scenario;
     { name: B.name, productCode: B.draft.productCode, params: b.params, result: b.result, comparison: b.comparison },
   );
   return (
-    <article className={`manager-comment verdict-${c.verdict}`} aria-label="Yönetici yorumu">
+    <article className={`manager-comment verdict-${c.verdict}`} aria-label={t('scenarios.managerComment')}>
       <header className="mc-head">
         <span className="mc-icon" aria-hidden="true">
           {c.verdict === 'esit' ? <Scale size={20} strokeWidth={1.8} /> : <CircleCheck size={20} strokeWidth={1.8} />}
         </span>
         <div>
-          <p className="mc-kicker">Yönetici yorumu</p>
+          <p className="mc-kicker">{t('scenarios.managerComment')}</p>
           <h3>{c.headline}</h3>
           <p className="mc-summary">{c.summary}</p>
         </div>
       </header>
       <div className="mc-grid">
         <section>
-          <h4>Neden?</h4>
+          <h4>{t('scenarios.why')}</h4>
           <ul>
             {c.reasons.map((r) => (
               <li key={r}>{r}</li>
@@ -392,7 +384,7 @@ function ManagerComment({ a, b, A, B }: { a: Analysis; b: Analysis; A: Scenario;
           </ul>
         </section>
         <section>
-          <h4>Uygulamaya etkisi</h4>
+          <h4>{t('scenarios.operations')}</h4>
           <ul>
             {c.operations.map((r) => (
               <li key={r}>{r}</li>
@@ -402,7 +394,7 @@ function ManagerComment({ a, b, A, B }: { a: Analysis; b: Analysis; A: Scenario;
       </div>
       <section className="mc-cautions">
         <h4>
-          <CircleAlert size={15} strokeWidth={2} aria-hidden="true" /> Dikkat edilmesi gerekenler
+          <CircleAlert size={15} strokeWidth={2} aria-hidden="true" /> {t('scenarios.cautions')}
         </h4>
         <ul>
           {c.cautions.map((r) => (
@@ -412,9 +404,7 @@ function ManagerComment({ a, b, A, B }: { a: Analysis; b: Analysis; A: Scenario;
       </section>
       <p className="mc-reco">
         <Lightbulb size={16} strokeWidth={2} aria-hidden="true" />
-        <span>
-          <strong>Öneri:</strong> {c.recommendation}
-        </span>
+        <span>{rich('scenarios.recommendation', { text: <>{c.recommendation}</> })}</span>
       </p>
     </article>
   );
@@ -426,29 +416,33 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
   const dec = a.params.decimals;
   const q = (n: number) => fmt(n, 0, dec);
   const offer = (x: Analysis) =>
-    x.params.tiers.map((t) => `${t.upper === null ? '∞' : fmt(t.upper, 0, dec)}: ${fmtPrice(t.price)}`).join(', ');
+    x.params.tiers.map((tier) => `${tier.upper === null ? '∞' : fmt(tier.upper, 0, dec)}: ${fmtPrice(tier.price)}`).join(', ');
 
   type Row = { label: string; sym?: string; va: number | string; vb: number | string; f?: (n: number) => string; unit?: string; good?: 'low' | 'high'; section?: string };
   // Not: LaTeX ifadelerinde ters eğik çizgi JavaScript dizgesinde iki kez yazılmalıdır
   // ('\\bar'); tek yazılırsa '\b' geri silme karakterine dönüşür ve formül bozulur.
+  const perYear = t('scenarios.perYear', { unit });
+  const curPerYear = t('scenarios.perYear', { unit: cur });
+  const perOrder = t('scenarios.perOrder', { cur });
+  const ref = `K_{\\text{${t('scenarios.refSub')}}}`;
   const rows: Row[] = [
-    { section: 'Girdiler', label: 'Yıllık gereksinim', sym: 'D', va: a.params.D, vb: b.params.D, f: (n) => fmt(n, 0, 2), unit: `${unit}/yıl` },
-    { label: 'Sipariş verme maliyeti', sym: 'A_1', va: a.params.A1, vb: b.params.A1, f: fmtMoney, unit: `${cur}/sipariş` },
-    { label: 'İlave parti maliyeti', sym: 'A_2', va: a.params.A2, vb: b.params.A2, f: fmtMoney, unit: `${cur}/sipariş` },
-    { label: 'Yıllık stok bulundurma maliyeti oranı', sym: 'i', va: a.params.i, vb: b.params.i, f: (n) => fmtPct(n, 2), unit: '/yıl' },
-    { label: 'Stok maliyeti hesaplama yöntemi', va: stockName(a.params), vb: stockName(b.params) },
-    { label: 'Fiyat teklifi', sym: 'N_j : c_j', va: offer(a), vb: offer(b) },
-    { section: 'Sonuç', label: 'Önerilen sipariş miktarı', sym: 'Q^*', va: a.result.best.Q, vb: b.result.best.Q, f: q, unit },
-    { label: 'Yıllık toplam maliyet', sym: 'K(Q^*)', va: a.result.best.cost.total, vb: b.result.best.cost.total, f: fmtMoney, unit: `${cur}/yıl`, good: 'low' },
+    { section: t('scenarios.secInputs'), label: t('scenarios.rowDemand'), sym: 'D', va: a.params.D, vb: b.params.D, f: (n) => fmt(n, 0, 2), unit: perYear },
+    { label: t('scenarios.rowOrderCost'), sym: 'A_1', va: a.params.A1, vb: b.params.A1, f: fmtMoney, unit: perOrder },
+    { label: t('scenarios.rowBatchCost'), sym: 'A_2', va: a.params.A2, vb: b.params.A2, f: fmtMoney, unit: perOrder },
+    { label: t('scenarios.rowHoldingRate'), sym: 'i', va: a.params.i, vb: b.params.i, f: (n) => fmtPct(n, 2), unit: t('scenarios.perYearOnly') },
+    { label: t('scenarios.rowStockMethod'), va: stockName(a.params), vb: stockName(b.params) },
+    { label: t('scenarios.rowOffer'), sym: 'N_j : c_j', va: offer(a), vb: offer(b) },
+    { section: t('scenarios.secResult'), label: t('scenarios.rowBestQ'), sym: 'Q^*', va: a.result.best.Q, vb: b.result.best.Q, f: q, unit },
+    { label: t('scenarios.rowTotalCost'), sym: 'K(Q^*)', va: a.result.best.cost.total, vb: b.result.best.cost.total, f: fmtMoney, unit: curPerYear, good: 'low' },
     { label: stockName(a.params), sym: texStockLevel(a.params, 'Q^*').replace('\\dfrac', '\\tfrac'), va: a.result.best.cost.stock, vb: b.result.best.cost.stock, f: q, unit },
-    { label: 'Yıllık birim stok bulundurma maliyeti', sym: 'h(Q^*)', va: a.result.best.cost.hQ, vb: b.result.best.cost.hQ, f: (n) => fmt(n, 2, 4), unit: `${cur}/${unit}/yıl` },
-    { label: 'Yıllık sipariş sayısı', sym: 'D/Q^*', va: a.result.best.cost.ordersPerYear, vb: b.result.best.cost.ordersPerYear, f: (n) => fmt(n, 2, 2), unit: 'sipariş/yıl' },
-    { label: 'Ortalama birim maliyet', sym: '\\bar{c}(Q^*)', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
-    { label: 'Q*’ın düştüğü kademe aralığı', va: `${a.result.bestTier.j}. kademe aralığı`, vb: `${b.result.bestTier.j}. kademe aralığı` },
-    { section: 'İndirimsiz alım (bütün miktarlara ilk kademe fiyatı)', label: 'En iyi sipariş miktarı', va: a.comparison.reference.best.Q, vb: b.comparison.reference.best.Q, f: q, unit },
-    { label: 'Yıllık toplam maliyet', sym: 'K_{\\text{ref}}', va: a.comparison.reference.best.cost.total, vb: b.comparison.reference.best.cost.total, f: fmtMoney, unit: `${cur}/yıl` },
-    { label: 'Yıllık tasarruf', sym: 'K_{\\text{ref}} - K(Q^*)', va: a.comparison.savings, vb: b.comparison.savings, f: fmtMoney, unit: `${cur}/yıl`, good: 'high' },
-    { label: 'Tasarruf oranı', va: a.comparison.savingsPct, vb: b.comparison.savingsPct, f: (n) => fmtPct(n, 2), good: 'high' },
+    { label: t('scenarios.rowUnitHolding'), sym: 'h(Q^*)', va: a.result.best.cost.hQ, vb: b.result.best.cost.hQ, f: (n) => fmt(n, 2, 4), unit: t('scenarios.perUnitPerYear', { cur, unit }) },
+    { label: t('scenarios.rowOrdersPerYear'), sym: 'D/Q^*', va: a.result.best.cost.ordersPerYear, vb: b.result.best.cost.ordersPerYear, f: (n) => fmt(n, 2, 2), unit: t('scenarios.ordersPerYear') },
+    { label: t('scenarios.rowAvgUnitCost'), sym: '\\bar{c}(Q^*)', va: a.result.best.cost.avgUnitCost, vb: b.result.best.cost.avgUnitCost, f: (n) => fmt(n, 4, 4), unit: `${cur}/${unit}`, good: 'low' },
+    { label: t('scenarios.rowTierOfQ'), va: t('scenarios.tierRange', { j: a.result.bestTier.j }), vb: t('scenarios.tierRange', { j: b.result.bestTier.j }) },
+    { section: t('scenarios.secNoDiscount'), label: t('scenarios.rowRefBestQ'), va: a.comparison.reference.best.Q, vb: b.comparison.reference.best.Q, f: q, unit },
+    { label: t('scenarios.rowTotalCost'), sym: ref, va: a.comparison.reference.best.cost.total, vb: b.comparison.reference.best.cost.total, f: fmtMoney, unit: curPerYear },
+    { label: t('scenarios.rowSavings'), sym: `${ref} - K(Q^*)`, va: a.comparison.savings, vb: b.comparison.savings, f: fmtMoney, unit: curPerYear, good: 'high' },
+    { label: t('scenarios.rowSavingsPct'), va: a.comparison.savingsPct, vb: b.comparison.savingsPct, f: (n) => fmtPct(n, 2), good: 'high' },
   ];
 
   return (
@@ -456,10 +450,10 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
       <table className="table compare-table">
         <thead>
           <tr>
-            <th>Gösterge</th>
+            <th>{t('scenarios.colIndicator')}</th>
             <th className="r">A: {nameA}</th>
             <th className="r">B: {nameB}</th>
-            <th className="r">Değişim (B − A)</th>
+            <th className="r">{t('scenarios.colChange')}</th>
           </tr>
         </thead>
         <tbody>
@@ -495,10 +489,10 @@ function CompareTable({ a, b, nameA, nameB }: { a: Analysis; b: Analysis; nameA:
                       <>
                         {diff > 0 ? '+' : ''}
                         {r.f ? r.f(diff) : fmt(diff)}
-                        {pct !== null && <span className="small"> ({diff > 0 ? '+' : '−'}%{fmt(Math.abs(pct) * 100, 1, 1)})</span>}
+                        {pct !== null && <span className="small"> ({diff > 0 ? '+' : '−'}{fmtPct(Math.abs(pct), 1)})</span>}
                       </>
                     ) : (
-                      <span className="muted">değişti</span>
+                      <span className="muted">{t('scenarios.changed')}</span>
                     )}
                   </td>
                 </tr>

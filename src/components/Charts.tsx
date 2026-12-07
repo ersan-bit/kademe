@@ -4,6 +4,7 @@ import { chartData } from '../engine/engine';
 import { fmt, sub } from '../engine/format';
 import type { OptimizationResult } from '../engine/types';
 import { CURRENCY_LABEL } from '../engine/types';
+import { t } from '../i18n';
 import { Tex } from './Tex';
 import { useTheme } from '../state/theme';
 
@@ -40,7 +41,7 @@ function innerTicks(min: number, max: number, count = 6): number[] {
   return ticks;
 }
 
-const axisCompact = (v: number) => (Math.abs(v) >= 1e7 ? `${fmt(v / 1e6, 0, 2)} Mn` : fmt(v, 0, 2));
+const axisCompact = (v: number) => (Math.abs(v) >= 1e7 ? t('charts.millions', { n: fmt(v / 1e6, 0, 2) }) : fmt(v, 0, 2));
 
 interface TipProps {
   active?: boolean;
@@ -61,8 +62,7 @@ function ChartTip({ active, payload, kind, unit, cur, dec }: TipProps) {
         Q = <strong>{fmt(p.Q, 0, dec)}</strong> {unit}
       </div>
       <div>
-        {kind}(Q) = <strong>{fmt(val, 2, 2)}</strong> {cur}
-        {kind === 'K' ? '/yıl' : '/parti'}
+        {kind}(Q) = <strong>{fmt(val, 2, 2)}</strong> {t(kind === 'K' ? 'charts.perYear' : 'charts.perLot', { cur })}
       </div>
     </div>
   );
@@ -116,10 +116,10 @@ export function CostCharts({ result, height = 300, printWidth }: { result: Optim
       <figure className="chart-card">
         <figcaption>
           <strong>
-            Yıllık toplam maliyet <Tex math="K(Q)" />
+            {t('charts.kTitle')} <Tex math="K(Q)" />
           </strong>
           <span className="muted">
-            Pozitif sipariş miktarları için, {cur}/yıl; stok bulundurma maliyeti {params.stockBasis === 'enb' ? 'en büyük stok (I_enb = Q)' : 'ortalama stok (Ī = Q/2)'} üzerinden
+            {t(params.stockBasis === 'enb' ? 'charts.kCaptionEnb' : 'charts.kCaptionAvg', { cur })}
           </span>
         </figcaption>
         {frame(
@@ -143,7 +143,7 @@ export function CostCharts({ result, height = 300, printWidth }: { result: Optim
                 tick={{ fill: MUTED, fontSize: 11 }}
                 stroke={GRID}
                 width={78}
-                label={{ value: `K(Q), ${cur}/yıl`, angle: -90, position: 'insideLeft', offset: -6, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
+                label={{ value: t('charts.kAxis', { cur }), angle: -90, position: 'insideLeft', offset: -6, fill: MUTED, fontSize: 12, style: { textAnchor: 'middle' } }}
               />
               <Tooltip content={<ChartTip kind="K" unit={unit} cur={cur} dec={dec} />} cursor={{ stroke: MUTED, strokeWidth: 1 }} />
               {breakLines('K')}
@@ -158,9 +158,9 @@ export function CostCharts({ result, height = 300, printWidth }: { result: Optim
       <figure className="chart-card">
         <figcaption>
           <strong>
-            Siparişin toplam tutarı <Tex math="V(Q)" />
+            {t('charts.vTitle')} <Tex math="V(Q)" />
           </strong>
-          <span className="muted">{cur}/sipariş; her kırılma noktasında eğim bir sonraki kademenin fiyatına iner</span>
+          <span className="muted">{t('charts.vCaption', { cur })}</span>
         </figcaption>
         {frame(
             <LineChart {...size} data={data.points} margin={{ top: 22, right: 18, bottom: 26, left: 18 }}>
@@ -178,7 +178,7 @@ export function CostCharts({ result, height = 300, printWidth }: { result: Optim
               <YAxis
                 type="number"
                 domain={[0, vAxis.domain[1]]}
-                ticks={vAxis.ticks.filter((t) => t >= 0)}
+                ticks={vAxis.ticks.filter((v) => v >= 0)}
                 tickFormatter={axisCompact}
                 tick={{ fill: MUTED, fontSize: 11 }}
                 stroke={GRID}

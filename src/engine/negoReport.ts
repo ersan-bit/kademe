@@ -1,7 +1,8 @@
 // Pazarlık asistanının ekran, PDF ve Excel için ortak sonuçları.
 
 import { analyze, optimize } from './engine';
-import { parseTrNumber } from './format';
+import { parseNumber } from './format';
+import { t } from '../i18n';
 import {
   targetBoundary,
   targetCost,
@@ -29,14 +30,14 @@ export interface NegoSummary {
 
 export function negoSummary(params: Params, targetMode: TargetMode, target: string): NegoSummary {
   const K0 = optimize(params).best.cost.total;
-  const v = parseTrNumber(target);
+  const v = parseNumber(target);
   let Kt: number | null = null;
   let targetError: string | null = null;
-  if (v === null) targetError = 'Hedef tasarrufu giriniz.';
-  else if (Number.isNaN(v)) targetError = 'Geçerli bir sayı giriniz (ör. 1,5).';
+  if (v === null) targetError = t('negoReport.targetRequired');
+  else if (Number.isNaN(v)) targetError = t('negoReport.invalidNumber');
   else {
     Kt = targetCost(K0, targetMode, v);
-    if (Kt === null) targetError = targetMode === 'yuzde' ? 'Hedef %0 ile %100 arasında olmalı.' : 'Hedef sıfırdan büyük ve yıllık toplam maliyetten küçük olmalı.';
+    if (Kt === null) targetError = t(targetMode === 'yuzde' ? 'negoReport.targetPctRange' : 'negoReport.targetAmountRange');
   }
   return {
     K0,

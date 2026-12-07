@@ -1,0 +1,28 @@
+// reorderView — Spanish
+export default {
+  texUnitPerDay: '{unit}/día',
+  texDays: 'días',
+  sentenceSimple: 'Cuando el inventario disponible baja a {qty} {unit}, se emite un nuevo pedido; el lote llega {lead} días después, justo cuando se agota el inventario.',
+  sentenceInTransit:
+    'Como el plazo de entrega ({lead} días) es mayor que el tiempo entre pedidos ({cycle} días), en el momento de emitir el pedido hay {n} pedidos en tránsito. Se emite un nuevo pedido cuando la posición de inventario (disponible + en tránsito) baja a {qty} {unit}, es decir, cuando el inventario disponible baja a {onHand} {unit}.',
+  cycleTime: 'Tiempo entre pedidos',
+  days: '{n} días',
+  yearDays: 'Días laborables al año',
+  daysPerYear: '{n} días/año',
+  leadTime: 'Plazo de entrega',
+  reorderPoint: 'Punto de reorden',
+  stockPosition: '{qty} {unit} (posición de inventario)',
+  inTransit: 'Pedidos en tránsito al emitir el pedido',
+  onHandAtOrder: 'Inventario disponible al emitir el pedido',
+  noLeadTime: 'No se introdujo el plazo de entrega',
+  chartTitle: 'Nivel de inventario',
+  captionFullYear: 'Un año (G = {days} días), {cycles} ciclos de pedido',
+  captionPartial: 'Como hay {orders} pedidos al año, se muestran los primeros {cycles} ciclos de pedido',
+  captionBasisEnb: 'el coste de mantenimiento se calcula sobre el inventario máximo (I_enb = Q*)',
+  captionBasisAvg: 'el coste de mantenimiento se calcula sobre el inventario medio (Ī = Q*/2)',
+  captionDots: 'los puntos marcan los momentos de emisión de pedidos',
+  captionSep: '; ',
+  axisTime: 'Tiempo, días',
+  axisStock: 'Inventario, {unit}',
+  noLeadTimeNote: 'Si introduce el plazo de entrega (L) en la pantalla Crear análisis, se calculará el punto de reorden y los momentos de emisión de pedidos se mostrarán en el gráfico.',
+};

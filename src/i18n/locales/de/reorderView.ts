@@ -1,0 +1,28 @@
+// reorderView — German
+export default {
+  texUnitPerDay: '{unit}/Tag',
+  texDays: 'Tage',
+  sentenceSimple: 'Sinkt der Bestand auf {qty} {unit}, wird eine neue Bestellung ausgelöst; das Los trifft nach {lead} Tagen ein, genau wenn der Bestand aufgebraucht ist.',
+  sentenceInTransit:
+    'Da die Lieferzeit ({lead} Tage) länger ist als die Zeit zwischen den Bestellungen ({cycle} Tage), sind bei Auslösung einer Bestellung bereits {n} Bestellungen unterwegs. Eine neue Bestellung wird ausgelöst, wenn der Bestandsposition (vorhanden + unterwegs) auf {qty} {unit} sinkt, d. h. wenn der vorhandene Bestand {onHand} {unit} erreicht.',
+  cycleTime: 'Zeit zwischen Bestellungen',
+  days: '{n} Tage',
+  yearDays: 'Arbeitstage pro Jahr',
+  daysPerYear: '{n} Tage/Jahr',
+  leadTime: 'Lieferzeit',
+  reorderPoint: 'Meldebestand',
+  stockPosition: '{qty} {unit} (Bestandsposition)',
+  inTransit: 'Zum Bestellzeitpunkt unterwegs befindliche Bestellungen',
+  onHandAtOrder: 'Vorhandener Bestand zum Bestellzeitpunkt',
+  noLeadTime: 'Keine Lieferzeit eingegeben',
+  chartTitle: 'Lagerbestand',
+  captionFullYear: 'Ein Jahr (G = {days} Tage), {cycles} Bestellzyklen',
+  captionPartial: 'Bei {orders} Bestellungen pro Jahr werden die ersten {cycles} Bestellzyklen gezeigt',
+  captionBasisEnb: 'die Lagerhaltungskosten werden auf Basis des höchsten Lagerbestands (I_enb = Q*) berechnet',
+  captionBasisAvg: 'die Lagerhaltungskosten werden auf Basis des durchschnittlichen Lagerbestands (Ī = Q*/2) berechnet',
+  captionDots: 'die Punkte markieren die Bestellzeitpunkte',
+  captionSep: '; ',
+  axisTime: 'Zeit, Tage',
+  axisStock: 'Lagerbestand, {unit}',
+  noLeadTimeNote: 'Wenn Sie die Lieferzeit (L) in der Ansicht „Analyse erstellen“ eingeben, wird der Meldebestand berechnet und die Bestellzeitpunkte werden im Diagramm angezeigt.',
+};

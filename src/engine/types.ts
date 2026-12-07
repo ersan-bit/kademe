@@ -1,4 +1,5 @@
 // KADEME hesap motoru veri tipleri
+import { t } from '../i18n';
 
 export type Unit =
   | 'adet'
@@ -33,41 +34,74 @@ export interface UnitDef {
   group: 'Sayılabilir' | 'Kütle' | 'Uzunluk' | 'Alan' | 'Hacim';
 }
 
-/** Hazır birim kataloğu; "ozel" (Diğer) seçildiğinde birimin adını kullanıcı yazar ve sayılabilir kabul edilir. */
+/** Hazır birim kataloğu; "ozel" (Diğer) seçildiğinde birimin adını kullanıcı yazar ve sayılabilir kabul edilir.
+ *  label ve name etkin dile göre okunur (src/i18n/locales/<dil>/units.ts). */
+function unit(id: UnitDef['id'], integer: boolean, group: UnitDef['group']): UnitDef {
+  return {
+    id,
+    integer,
+    group,
+    get label() {
+      return t(`units.label_${id}`);
+    },
+    get name() {
+      return t(`units.name_${id}`);
+    },
+  };
+}
+
 export const UNITS: UnitDef[] = [
-  { id: 'adet', label: 'adet', name: 'Adet', integer: true, group: 'Sayılabilir' },
-  { id: 'koli', label: 'koli', name: 'Koli', integer: true, group: 'Sayılabilir' },
-  { id: 'paket', label: 'paket', name: 'Paket', integer: true, group: 'Sayılabilir' },
-  { id: 'kutu', label: 'kutu', name: 'Kutu', integer: true, group: 'Sayılabilir' },
-  { id: 'palet', label: 'palet', name: 'Palet', integer: true, group: 'Sayılabilir' },
-  { id: 'rulo', label: 'rulo', name: 'Rulo', integer: true, group: 'Sayılabilir' },
-  { id: 'cift', label: 'çift', name: 'Çift', integer: true, group: 'Sayılabilir' },
-  { id: 'takim', label: 'takım', name: 'Takım', integer: true, group: 'Sayılabilir' },
-  { id: 'top', label: 'top', name: 'Top (kumaş)', integer: true, group: 'Sayılabilir' },
-  { id: 'gram', label: 'gram', name: 'Gram', integer: true, group: 'Kütle' },
-  { id: 'kg', label: 'kg', name: 'Kilogram', integer: false, group: 'Kütle' },
-  { id: 'ton', label: 'ton', name: 'Ton', integer: false, group: 'Kütle' },
-  { id: 'metre', label: 'metre', name: 'Metre', integer: false, group: 'Uzunluk' },
-  { id: 'm2', label: 'm²', name: 'Metrekare (m²)', integer: false, group: 'Alan' },
-  { id: 'litre', label: 'litre', name: 'Litre', integer: false, group: 'Hacim' },
-  { id: 'm3', label: 'm³', name: 'Metreküp (m³)', integer: false, group: 'Hacim' },
+  unit('adet', true, 'Sayılabilir'),
+  unit('koli', true, 'Sayılabilir'),
+  unit('paket', true, 'Sayılabilir'),
+  unit('kutu', true, 'Sayılabilir'),
+  unit('palet', true, 'Sayılabilir'),
+  unit('rulo', true, 'Sayılabilir'),
+  unit('cift', true, 'Sayılabilir'),
+  unit('takim', true, 'Sayılabilir'),
+  unit('top', true, 'Sayılabilir'),
+  unit('gram', true, 'Kütle'),
+  unit('kg', false, 'Kütle'),
+  unit('ton', false, 'Kütle'),
+  unit('metre', false, 'Uzunluk'),
+  unit('m2', false, 'Alan'),
+  unit('litre', false, 'Hacim'),
+  unit('m3', false, 'Hacim'),
 ];
 
 /** Ondalıklı (ölçülebilir) birimlerde miktarların gösterildiği en çok ondalık hane */
 export const CONTINUOUS_DECIMALS = 3;
+/** Birim grupları (kimlik olarak Türkçe adlar; görünen ad için unitGroupName) */
 export const UNIT_GROUPS: UnitDef['group'][] = ['Sayılabilir', 'Kütle', 'Uzunluk', 'Alan', 'Hacim'];
+const GROUP_KEY: Record<UnitDef['group'], string> = { Sayılabilir: 'countable', Kütle: 'mass', Uzunluk: 'length', Alan: 'area', Hacim: 'volume' };
+/** Birim grubunun etkin dildeki adı */
+export const unitGroupName = (g: UnitDef['group']) => t(`units.group_${GROUP_KEY[g]}`);
 
-export const CURRENCIES: { id: Currency; label: string; name: string }[] = [
-  { id: 'TRY', label: 'TL', name: 'Türk lirası' },
-  { id: 'USD', label: 'USD', name: 'ABD doları' },
-  { id: 'EUR', label: 'EUR', name: 'Avro' },
-  { id: 'GBP', label: 'GBP', name: 'İngiliz sterlini' },
-  { id: 'CHF', label: 'CHF', name: 'İsviçre frangı' },
-  { id: 'JPY', label: 'JPY', name: 'Japon yeni' },
-  { id: 'CNY', label: 'CNY', name: 'Çin yuanı' },
-];
+/** "ozel" birimde ad yazılmamışsa kullanılan genel ad ("birim") */
+export const genericUnitLabel = () => t('units.generic');
 
-export const CURRENCY_LABEL = Object.fromEntries(CURRENCIES.map((c) => [c.id, c.label])) as Record<Currency, string>;
+function currency(id: Currency): { id: Currency; label: string; name: string } {
+  return {
+    id,
+    get label() {
+      return t(`units.cur_${id}`);
+    },
+    get name() {
+      return t(`units.curName_${id}`);
+    },
+  };
+}
+
+export const CURRENCIES: { id: Currency; label: string; name: string }[] = (['TRY', 'USD', 'EUR', 'GBP', 'CHF', 'JPY', 'CNY'] as Currency[]).map(currency);
+
+/** Para biriminin kısa gösterimi (TL, USD...); etkin dile göre okunur */
+export const CURRENCY_LABEL = new Proxy({} as Record<Currency, string>, {
+  get: (_o, k) => (typeof k === 'string' && CURRENCIES.some((c) => c.id === k) ? t(`units.cur_${k}`) : undefined),
+  has: (_o, k) => CURRENCIES.some((c) => c.id === k),
+  ownKeys: () => CURRENCIES.map((c) => c.id),
+  getOwnPropertyDescriptor: (_o, k) =>
+    CURRENCIES.some((c) => c.id === k) ? { enumerable: true, configurable: true, value: t(`units.cur_${String(k)}`) } : undefined,
+}) as Record<Currency, string>;
 
 /** Hazır birimin tanımı; "ozel" veya tanınmayan değerde undefined */
 export function unitDef(u: string): UnitDef | undefined {

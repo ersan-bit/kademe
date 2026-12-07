@@ -4,9 +4,10 @@ import { Section, tx, txMoney, txUnit } from '../components/common';
 import { Tex } from '../components/Tex';
 import { allocation, buildParams, costAt, isWhole, purchaseValue } from '../engine/engine';
 import { CONTINUOUS_DECIMALS } from '../engine/types';
-import { fmt, fmtMoney, fmtPrice, parseTrNumber, toInputString } from '../engine/format';
+import { fmt, fmtMoney, fmtPrice, parseNumber, toInputString } from '../engine/format';
 import { draftCurrencyLabel, draftInteger, draftUnitLabel, newTierId, type TierDraft } from '../engine/validate';
 import { useStore } from '../state/store';
+import { rich, t } from '../i18n';
 
 export function TiersScreen() {
   const { draft, setDraft, validation, showErrors, calculate, go } = useStore();
@@ -16,11 +17,11 @@ export function TiersScreen() {
   const dec = integer ? 0 : CONTINUOUS_DECIMALS;
 
   const updateTier = (idx: number, patch: Partial<TierDraft>) =>
-    setDraft((d) => ({ ...d, tiers: d.tiers.map((t, k) => (k === idx ? { ...t, ...patch } : t)) }));
+    setDraft((d) => ({ ...d, tiers: d.tiers.map((tr, k) => (k === idx ? { ...tr, ...patch } : tr)) }));
 
   const addTier = () =>
     setDraft((d) => {
-      const tiers = d.tiers.map((t, k) => (k === d.tiers.length - 1 ? { ...t, unlimited: false } : t));
+      const tiers = d.tiers.map((tr, k) => (k === d.tiers.length - 1 ? { ...tr, unlimited: false } : tr));
       return { ...d, tiers: [...tiers, { id: newTierId(), upper: '', unlimited: true, price: '' }] };
     });
 
@@ -36,14 +37,14 @@ export function TiersScreen() {
     let lower: number | null = 0;
     let V: number | null = 0;
     let broken = false;
-    return draft.tiers.map((t, idx) => {
+    return draft.tiers.map((tr, idx) => {
       const row = { lower, V: broken ? null : V };
       const e = validation.tierErrors[idx];
       if (e?.upper || e?.price) broken = true;
       const isLast = idx === draft.tiers.length - 1;
-      const u = parseTrNumber(t.upper);
-      const p = parseTrNumber(t.price);
-      const upperOk = !(isLast && t.unlimited) && u !== null && !Number.isNaN(u);
+      const u = parseNumber(tr.upper);
+      const p = parseNumber(tr.price);
+      const upperOk = !(isLast && tr.unlimited) && u !== null && !Number.isNaN(u);
       if (upperOk && lower !== null && V !== null && p !== null && !Number.isNaN(p)) V = V + p * ((u as number) - lower);
       else V = null;
       lower = upperOk ? (u as number) : null;
@@ -55,8 +56,8 @@ export function TiersScreen() {
     const e = validation.tierErrors[idx]?.[k];
     if (!e) return undefined;
     const raw = k === 'upper' ? draft.tiers[idx].upper : draft.tiers[idx].price;
-    const lastToggle = k === 'upper' && /∞ olmalı/.test(e);
-    return showErrors || raw.trim() !== '' || lastToggle ? e : undefined;
+    // "Son kademenin üst sınırı ∞ olmalı" hatası yalnız sınır yazılıyken oluşur; bu yüzden ayrıca denetlenmez.
+    return showErrors || raw.trim() !== '' ? e : undefined;
   };
 
   const tierMessages = [
@@ -64,13 +65,13 @@ export function TiersScreen() {
     ...draft.tiers.flatMap((_, idx) =>
       (['upper', 'price'] as const)
         .map((k) => tierErr(idx, k))
-        .map((e, n) => (e ? `${idx + 1}. kademe, ${n === 0 ? 'üst sınır' : 'birim fiyat'}: ${e}` : null))
+        .map((e, n) => (e ? t(n === 0 ? 'tiers.msgUpper' : 'tiers.msgPrice', { n: idx + 1, error: e }) : null))
         .filter((x): x is string => x !== null),
     ),
   ];
 
   const reformat = (idx: number, k: 'upper' | 'price') => {
-    const n = parseTrNumber(draft.tiers[idx][k]);
+    const n = parseNumber(draft.tiers[idx][k]);
     if (n !== null && !Number.isNaN(n)) {
       const f = toInputString(n);
       if (f !== draft.tiers[idx][k]) updateTier(idx, { [k]: f });
@@ -80,17 +81,17 @@ export function TiersScreen() {
   return (
     <div className="stack">
       <Section
-        title="Tedarikçinin kademeli fiyat teklifi"
-        description={
-          <>
-            Her fiyat yalnız kendi kademesine düşen miktara uygulanır. Kademe <Tex math="j" /> aralığı <Tex math="N_{j-1} < Q \le N_j" /> olarak tanımlanır; ilk alt
-            sınır <Tex math="N_0 = 0" />, son kademenin üst sınırı <Tex math="\infty" />.
-          </>
-        }
+        title={t('tiers.title')}
+        description={rich('tiers.description', {
+          j: <Tex math="j" />,
+          range: <Tex math="N_{j-1} < Q \le N_j" />,
+          n0: <Tex math="N_0 = 0" />,
+          inf: <Tex math="\infty" />,
+        })}
         actions={
           <button className="btn btn-secondary btn-sm" onClick={addTier}>
             <Plus size={15} strokeWidth={2} aria-hidden="true" />
-            Kademe ekle
+            {t('tiers.addTier')}
           </button>
         }
       >
@@ -107,41 +108,35 @@ export function TiersScreen() {
             </colgroup>
             <thead>
               <tr>
-                <th className="c">Kademe</th>
-                <th className="r">
-                  Alt sınır <Tex math="N_{j-1}" />
-                </th>
-                <th>
-                  Üst sınır <Tex math="N_j" /> ({unit})
-                </th>
-                <th>Aralık</th>
-                <th>
-                  Birim fiyat <Tex math="c_j" /> ({cur}/{unit})
-                </th>
+                <th className="c">{t('tiers.colTier')}</th>
+                <th className="r">{rich('tiers.colLower', { sym: <Tex math="N_{j-1}" /> })}</th>
+                <th>{rich('tiers.colUpper', { sym: <Tex math="N_j" />, unit })}</th>
+                <th>{t('tiers.colRange')}</th>
+                <th>{rich('tiers.colPrice', { sym: <Tex math="c_j" />, cur, unit })}</th>
                 <th className="r">
                   <Tex math="V(N_{j-1})" /> ({cur})
                 </th>
                 <th className="c">
-                  <span className="sr-only">Kaldır</span>
+                  <span className="sr-only">{t('tiers.colRemove')}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {draft.tiers.map((t, idx) => {
+              {draft.tiers.map((tr, idx) => {
                 const isLast = idx === draft.tiers.length - 1;
                 const d = derived[idx];
                 const uErr = tierErr(idx, 'upper');
                 const pErr = tierErr(idx, 'price');
-                const u = parseTrNumber(t.upper);
+                const u = parseNumber(tr.upper);
                 const lowerTex = d.lower === null ? '?' : tx(d.lower, 0, dec);
                 const upperTex = u !== null && !Number.isNaN(u) ? tx(u, 0, dec) : '?';
-                const rangeTex = isLast && t.unlimited ? `Q > ${lowerTex}` : `${lowerTex} < Q \\le ${upperTex}`;
+                const rangeTex = isLast && tr.unlimited ? `Q > ${lowerTex}` : `${lowerTex} < Q \\le ${upperTex}`;
                 return (
-                  <tr key={t.id} className={uErr || pErr ? 'row-error' : ''}>
+                  <tr key={tr.id} className={uErr || pErr ? 'row-error' : ''}>
                     <td className="c num tier-no">{idx + 1}</td>
                     <td className="r num">{d.lower === null ? '—' : fmt(d.lower, 0, dec)}</td>
                     <td>
-                      {isLast && t.unlimited ? (
+                      {isLast && tr.unlimited ? (
                         <div className="inf-cell">
                           <Tex math="\infty" />
                         </div>
@@ -149,18 +144,18 @@ export function TiersScreen() {
                         <input
                           className="num cell-input"
                           inputMode="decimal"
-                          aria-label={`${idx + 1}. kademe üst sınırı`}
+                          aria-label={t('tiers.ariaUpper', { n: idx + 1 })}
                           aria-invalid={!!uErr}
-                          value={t.upper}
-                          placeholder="10.000"
+                          value={tr.upper}
+                          placeholder={fmt(10000, 0, 0)}
                           onChange={(e) => updateTier(idx, { upper: e.target.value })}
                           onBlur={() => reformat(idx, 'upper')}
                         />
                       )}
                       {isLast && (
                         <label className="check">
-                          <input type="checkbox" checked={t.unlimited} onChange={(e) => updateTier(idx, { unlimited: e.target.checked })} />
-                          Üst sınır yok
+                          <input type="checkbox" checked={tr.unlimited} onChange={(e) => updateTier(idx, { unlimited: e.target.checked })} />
+                          {t('tiers.noUpper')}
                         </label>
                       )}
                     </td>
@@ -171,10 +166,10 @@ export function TiersScreen() {
                       <input
                         className="num cell-input"
                         inputMode="decimal"
-                        aria-label={`${idx + 1}. kademe birim fiyatı`}
+                        aria-label={t('tiers.ariaPrice', { n: idx + 1 })}
                         aria-invalid={!!pErr}
-                        value={t.price}
-                        placeholder="0,98"
+                        value={tr.price}
+                        placeholder={fmt(0.98, 2, 2)}
                         onChange={(e) => updateTier(idx, { price: e.target.value })}
                         onBlur={() => reformat(idx, 'price')}
                       />
@@ -185,8 +180,8 @@ export function TiersScreen() {
                         className="btn-icon"
                         onClick={() => removeTier(idx)}
                         disabled={draft.tiers.length === 1}
-                        title={draft.tiers.length === 1 ? 'En az bir kademe olmalı' : 'Kademeyi kaldır'}
-                        aria-label={`${idx + 1}. kademeyi kaldır`}
+                        title={draft.tiers.length === 1 ? t('tiers.minOneTier') : t('tiers.removeTier')}
+                        aria-label={t('tiers.ariaRemove', { n: idx + 1 })}
                       >
                         <X size={15} strokeWidth={1.9} aria-hidden="true" />
                       </button>
@@ -200,8 +195,7 @@ export function TiersScreen() {
         {/* Kurallar ve hatalar aynı alanı paylaşır; satırlar yazarken büyüyüp küçülmez. */}
         <div className="field-msg table-note">
           <p className="field-hint" aria-hidden={tierMessages.length > 0} style={tierMessages.length ? { visibility: 'hidden' } : undefined}>
-            Sınırlar {integer ? `tam sayı ${unit} olmalı ve ` : ''}her kademede büyümelidir. Fiyat bir sonraki kademede yükselemez. Tek fiyatlı bir teklif için yalnızca bir “Üst
-            sınır yok” kademesi bırakın.
+            {integer ? t('tiers.hintRulesInteger', { unit }) : t('tiers.hintRules')}
           </p>
           {tierMessages.length > 0 && (
             <ul className="field-error msg-list" role="alert">
@@ -217,7 +211,7 @@ export function TiersScreen() {
 
       <div className="screen-actions">
         <button className="btn btn-ghost" onClick={() => go('analiz')}>
-          Analiz girdilerine dön
+          {t('tiers.backToAnalysis')}
         </button>
         <button
           className="btn btn-secondary"
@@ -225,7 +219,7 @@ export function TiersScreen() {
             if (calculate()) go('sonuclar');
           }}
         >
-          Hesapla ve sonuçları gör
+          {t('tiers.calculate')}
         </button>
       </div>
     </div>
@@ -245,12 +239,12 @@ function OrderPreview() {
   const lastValid = useRef(valid);
   if (valid) lastValid.current = valid;
   const params = valid ?? lastValid.current;
-  const q = parseTrNumber(qRaw);
+  const q = parseNumber(qRaw);
   let qErr: string | undefined;
   if (qRaw.trim() !== '') {
-    if (q === null || Number.isNaN(q)) qErr = 'Geçerli bir miktar girin.';
-    else if (!(q > 0)) qErr = 'Miktar sıfırdan büyük olmalı.';
-    else if (integer && !isWhole(q)) qErr = `${unit} sayılabilir bir birim; miktar tam sayı olmalı.`;
+    if (q === null || Number.isNaN(q)) qErr = t('tiers.errQtyInvalid');
+    else if (!(q > 0)) qErr = t('tiers.errQtyPositive');
+    else if (integer && !isWhole(q)) qErr = t('tiers.errQtyInteger', { unit });
   }
   const ready = valid && q !== null && !Number.isNaN(q) && !qErr && qRaw.trim() !== '';
   const rows = ready ? allocation(valid, q) : [];
@@ -258,19 +252,19 @@ function OrderPreview() {
   const K = ready ? costAt(valid, q) : null;
 
   return (
-    <Section title="Sipariş önizlemesi" description="Bir sipariş miktarı yazın; miktarın kademelere nasıl dağıldığını ve siparişin toplam tutarını görün.">
+    <Section title={t('tiers.previewTitle')} description={t('tiers.previewDesc')}>
       <div className="preview-input">
         <label htmlFor="previewQ" className="field-label">
-          <span>Sipariş miktarı</span>
+          <span>{t('tiers.orderQty')}</span>
           <Tex math="Q" className="field-sym" />
         </label>
         <div className="input-wrap narrow">
-          <input id="previewQ" className="num" inputMode="decimal" value={qRaw} placeholder="31.000" onChange={(e) => setQRaw(e.target.value)} aria-invalid={!!qErr} />
+          <input id="previewQ" className="num" inputMode="decimal" value={qRaw} placeholder={fmt(31000, 0, 0)} onChange={(e) => setQRaw(e.target.value)} aria-invalid={!!qErr} />
           <span className="input-unit">{unit}</span>
         </div>
         <div className="field-msg">
           <p className="field-hint" style={qErr ? { visibility: 'hidden' } : undefined}>
-            {valid ? 'Miktarın her kademeye düşen kısmı ve tutarı aşağıda hesaplanır.' : 'Önizleme için önce girdilerdeki ve kademelerdeki hataları düzeltin.'}
+            {valid ? t('tiers.previewHint') : t('tiers.previewFixErrors')}
           </p>
           {qErr && <p className="field-error">{qErr}</p>}
         </div>
@@ -288,13 +282,13 @@ function OrderPreview() {
               </colgroup>
               <thead>
                 <tr>
-                  <th className="c">Kademe</th>
-                  <th>Aralık</th>
-                  <th className="r">Kademeye düşen miktar ({unit})</th>
+                  <th className="c">{t('tiers.colTier')}</th>
+                  <th>{t('tiers.colRange')}</th>
+                  <th className="r">{t('tiers.colQtyInTier', { unit })}</th>
                   <th className="r">
                     <Tex math="c_j" /> ({cur}/{unit})
                   </th>
-                  <th className="r">Tutar ({cur})</th>
+                  <th className="r">{t('tiers.colAmount', { cur })}</th>
                 </tr>
               </thead>
               <tbody>
@@ -315,7 +309,7 @@ function OrderPreview() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2}>Toplam</td>
+                  <td colSpan={2}>{t('tiers.total')}</td>
                   <td className="r num">{ready ? fmt(q as number, 0, dec) : '—'}</td>
                   <td className="r num">{ready ? fmt(V / (q as number), 2, 4) : '—'}</td>
                   <td className="r num strong">{ready ? fmtMoney(V) : '—'}</td>
@@ -328,11 +322,11 @@ function OrderPreview() {
               <>
                 <Tex math={`V(${tx(q as number, 0, dec)}) = ${txMoney(V)}${txUnit(cur)}`} />
                 <Tex math={`\\bar{c} = \\tfrac{V(Q)}{Q} = ${tx(V / (q as number), 2, 4)}${txUnit(`${cur}/${unit}`)}`} />
-                <Tex math={`K(${tx(q as number, 0, dec)}) = ${txMoney(K.total)}${txUnit(`${cur}/yıl`)}`} />
-                <span className="muted">Bu miktar {K.tierJ}. kademe aralığına düşer; her parçası kendi aralığının fiyatıyla ödenir.</span>
+                <Tex math={`K(${tx(q as number, 0, dec)}) = ${txMoney(K.total)}${txUnit(t('tiers.curPerYear', { cur }))}`} />
+                <span className="muted">{t('tiers.fallsInTier', { j: K.tierJ })}</span>
               </>
             ) : (
-              <span className="muted">Bir miktar yazdığınızda siparişin tutarı, ortalama birim maliyeti ve yıllık toplam maliyeti burada görünür.</span>
+              <span className="muted">{t('tiers.previewEmpty')}</span>
             )}
           </div>
         </>
